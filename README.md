@@ -429,7 +429,7 @@ docker compose down
 
 ### 検証
 
-Composeの`web`・`db`が起動した状態で、CI相当の検証をまとめて実行します。
+Composeの`web`・`db`が起動した状態で、CI相当の検証をまとめて実行します。検証時はDB接続先がローカルComposeの`db:5432`であることを確認し、SentryとOptimizer APIへの外部送信を無効化します。
 
 ```bash
 ./scripts/verify.sh
