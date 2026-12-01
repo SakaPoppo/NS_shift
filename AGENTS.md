@@ -55,6 +55,7 @@ Ns Shiftは、スタッフ・勤務条件・希望休を管理し、Optimizer AP
 - `config/settings.py`: 環境変数、DB、セキュリティ、静的ファイル設定
 - `shifts/models.py`, `shifts/forms.py`, `shifts/services.py`: シフト業務仕様
 - `shifts/shift_generation/`: Optimizer API連携契約
+- `docs/shift-generation-rules.md`: シフト生成の現行ルールと確認事項
 
 ## 5. ローカル開発環境
 
@@ -79,6 +80,12 @@ DB・Docker volumeの削除など、データを失う可能性がある操作�
 ## 6. テスト・品質チェック
 
 変更範囲に応じて実行し、PRには結果を記載します。CI相当の基本コマンドは以下です。
+
+```bash
+./scripts/verify.sh
+```
+
+個別に確認する場合は以下を実行します。
 
 ```bash
 docker compose exec web python manage.py tailwind build

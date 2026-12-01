@@ -398,6 +398,56 @@ PostgreSQLはローカル環境とRenderの本番環境で共通して利用し�
 
 対策として、最適化ロジックを専用APIへ分離し、Django側では入力条件、API応答、生成後の保存・通知を自動テストしています。。
 
+## 11. ローカル開発
+
+### 初回セットアップと起動
+
+既存の`.env`は上書きせず、存在しない場合だけサンプルから作成します。
+
+```bash
+test -e .env || cp .env.example .env
+docker compose up -d --build
+docker compose ps
+```
+
+Webは`http://localhost:8000`、ヘルスチェックは`http://localhost:8000/healthz/`です。停止時はDB volumeを残すため、`-v`を付けません。
+
+```bash
+docker compose down
+```
+
+### 環境変数とOptimizer API接続
+
+`.env.example`を基準に、DBとDjangoの設定に加えて以下を設定します。
+
+- `LOCAL_OPTIMIZER_API_URL`: `DJANGO_DEBUG=true`で使うローカルAPI。既定は`http://host.docker.internal:8080`
+- `OPTIMIZER_API_URL`: `DJANGO_DEBUG=false`で使うOptimizer API
+- `OPTIMIZER_API_KEY`: 両リポジトリで同じローカル用キー
+- `OPTIMIZER_API_TIMEOUT`: API応答の待機秒数
+
+先にOptimizer APIを`8080`番ポートで起動し、その後Ns Shiftを起動します。本番URLや本番キーはローカル検証に使用しません。
+
+### 検証
+
+Composeの`web`・`db`が起動した状態で、CI相当の検証をまとめて実行します。
+
+```bash
+./scripts/verify.sh
+```
+
+シフト生成の現行ルールと未確定事項は[`docs/shift-generation-rules.md`](docs/shift-generation-rules.md)を参照してください。
+
+### トラブルシューティング
+
+- 起動状態: `docker compose ps`
+- ログ: `docker compose logs web db tailwind`
+- Django設定: `docker compose exec -T web python manage.py check`
+- API疎通: Optimizer API側で`curl http://localhost:8080/health`
+- 接続失敗時: 両方の`OPTIMIZER_API_KEY`、`LOCAL_OPTIMIZER_API_URL`、ポート`8080`の競合を確認
+- DB接続失敗時: `.env`の`DATABASE_URL`とPostgreSQL設定、`db`のhealth状態を確認
+
+`docker compose down -v`など、DB volumeを削除する操作はデータを失うため、必要性を確認せず実行しないでください。
+
 
 
 ### 画面遷移図　URL
