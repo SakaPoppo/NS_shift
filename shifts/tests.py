@@ -9,7 +9,13 @@ import requests
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.db import IntegrityError, connection
-from django.test import Client, RequestFactory, SimpleTestCase, TestCase
+from django.test import (
+    Client,
+    RequestFactory,
+    SimpleTestCase,
+    TestCase,
+    TransactionTestCase,
+)
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
@@ -2164,19 +2170,20 @@ class ShiftRuleWorkflowTests(TestCase):
             reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk})
         )
 
-        self.assertContains(response, "シフト設定")
+        self.assertContains(response, "2026/08 シフト表")
         self.assertContains(response, "シフト条件")
-        self.assertContains(response, "人数条件")
-        self.assertContains(response, "日数条件")
-        self.assertContains(response, "勤務ルール")
+        self.assertContains(response, 'name="required_day_staff"')
+        self.assertContains(response, 'name="required_night_staff"')
+        self.assertContains(response, 'name="required_leader_staff"')
+        self.assertContains(response, 'name="off_days_per_staff"')
+        self.assertContains(response, 'name="max_consecutive_work_days"')
         self.assertContains(response, "夜勤の連続")
-        self.assertContains(response, "例外条件")
-        self.assertContains(response, "曜日別条件")
-        self.assertContains(response, "特定日条件")
+        self.assertContains(response, "例外条件の変更 →")
         self.assertContains(response, reverse("shifts:conditions", kwargs={"pk": self.shift_plan.pk}))
-        self.assertContains(response, "シフト条件を編集")
-        self.assertNotContains(response, "現在の設定")
-        self.assertNotContains(response, "前月末情報")
+        self.assertNotContains(response, 'id="shift-settings-sidebar"')
+        self.assertNotContains(response, "data-settings-open")
+        self.assertContains(response, "🔰 はじめて使う方へ")
+        self.assertContains(response, 'id="shift-edit-guide"')
         self.assertContains(response, "勤務区分ガイド")
         self.assertContains(response, "集計・計算ルール")
         self.assertContains(response, "月休日に含む")
@@ -2184,7 +2191,7 @@ class ShiftRuleWorkflowTests(TestCase):
         self.assertContains(response, "連勤に含む")
         self.assertContains(response, "勤務人数に含む")
         self.assertContains(response, "シフト作成の流れ")
-        self.assertContains(response, "STEP1：希望休・勤務希望を入力")
+        self.assertContains(response, "STEP1：条件・勤務希望を入力")
         self.assertContains(response, "STEP2：入力内容を保存")
         self.assertContains(response, "STEP3：シフトを生成")
         self.assertContains(response, "日別集計 日勤能力")
@@ -3557,6 +3564,28 @@ class ShiftGenerationPersistenceExcludedStaffTests(TestCase):
         self.assertTrue(ShiftResult.objects.filter(pk=manual_result.pk).exists())
 
 
+class ShiftGeneratorTransactionTests(TransactionTestCase):
+    def test_optimizer_call_runs_outside_database_transaction(self):
+        user = get_user_model().objects.create_user(
+            username="transaction-user",
+            password="password123",
+        )
+        shift_plan = ShiftPlan.objects.create(user=user, year=2026, month=8)
+
+        def assert_outside_transaction(_shift_plan):
+            self.assertFalse(connection.in_atomic_block)
+            return ShiftGenerationResult(status="success", shifts=[])
+
+        with patch(
+            "shifts.shift_generator.generate_shift",
+            side_effect=assert_outside_transaction,
+        ):
+            generate_and_save_shift(shift_plan)
+
+        shift_plan.refresh_from_db()
+        self.assertEqual(shift_plan.status, ShiftPlan.StatusChoices.GENERATED)
+
+
 class ShiftGenerateViewTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
@@ -3586,6 +3615,194 @@ class ShiftGenerateViewTests(TestCase):
         }
         data.update(overrides)
         return ShiftRule.objects.create(shift_plan=self.shift_plan, **data)
+
+    def inline_rule_data(self, **overrides):
+        rule = self.shift_plan.shift_rule
+        data = {
+            "inline_shift_rule_submitted": "1",
+            "generation_target_selection_submitted": "1",
+            "generation_target_staff_ids": [str(self.staff_member.id)],
+            "required_day_staff": str(rule.required_day_staff),
+            "required_night_staff": str(rule.required_night_staff),
+            "required_leader_staff": str(rule.required_leader_staff),
+            "off_days_per_staff": str(rule.off_days_per_staff),
+            "max_consecutive_work_days": str(rule.max_consecutive_work_days),
+            "night_shift_next_day_off": str(rule.night_shift_next_day_off),
+        }
+        data.update(overrides)
+        return data
+
+    def test_inline_conditions_and_shift_are_saved_together(self):
+        self.create_rule()
+        weekday_rule = WeekdayShiftRule.objects.create(
+            shift_plan=self.shift_plan,
+            day_of_week=0,
+            required_day_staff=4,
+        )
+        date_rule = DateShiftRule.objects.create(
+            shift_plan=self.shift_plan,
+            target_date=date(2026, 8, 12),
+            required_night_staff=2,
+        )
+
+        response = self.client.post(
+            reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
+            self.inline_rule_data(
+                action="save",
+                required_day_staff="3",
+                required_night_staff="2",
+                required_leader_staff="1",
+                off_days_per_staff="9",
+                max_consecutive_work_days="6",
+                night_shift_next_day_off="False",
+                **{
+                    f"shift_{self.staff_member.id}_2026-08-01": (
+                        ShiftResult.ShiftTypeChoices.DAY
+                    )
+                },
+            ),
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
+        )
+        rule = ShiftRule.objects.get(shift_plan=self.shift_plan)
+        self.assertEqual(rule.required_day_staff, 3)
+        self.assertEqual(rule.required_night_staff, 2)
+        self.assertEqual(rule.required_leader_staff, 1)
+        self.assertEqual(rule.off_days_per_staff, 9)
+        self.assertEqual(rule.max_consecutive_work_days, 6)
+        self.assertFalse(rule.night_shift_next_day_off)
+        self.assertTrue(
+            ShiftResult.objects.filter(
+                shift_plan=self.shift_plan,
+                staff_member=self.staff_member,
+                date=date(2026, 8, 1),
+                shift_type=ShiftResult.ShiftTypeChoices.DAY,
+            ).exists()
+        )
+        self.assertTrue(WeekdayShiftRule.objects.filter(pk=weekday_rule.pk).exists())
+        self.assertTrue(DateShiftRule.objects.filter(pk=date_rule.pk).exists())
+
+    def test_invalid_inline_condition_keeps_posted_shift_without_saving_either(self):
+        self.create_rule(required_day_staff=1)
+
+        response = self.client.post(
+            reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
+            self.inline_rule_data(
+                action="save",
+                required_day_staff="",
+                **{
+                    f"shift_{self.staff_member.id}_2026-08-01": (
+                        ShiftResult.ShiftTypeChoices.DAY
+                    )
+                },
+            ),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "このフィールドは必須です。")
+        self.shift_plan.shift_rule.refresh_from_db()
+        self.assertEqual(self.shift_plan.shift_rule.required_day_staff, 1)
+        self.assertFalse(ShiftResult.objects.filter(shift_plan=self.shift_plan).exists())
+        cell = next(
+            cell
+            for row in response.context["staff_rows"]
+            if row["staff_member"].id == self.staff_member.id
+            for cell in row["cells"]
+            if cell["date"] == date(2026, 8, 1)
+        )
+        self.assertEqual(cell["value"], ShiftResult.ShiftTypeChoices.DAY)
+
+    def test_generate_saves_inline_conditions_and_shift_before_generation(self):
+        self.create_rule()
+
+        def assert_saved_inputs(shift_plan):
+            shift_plan.shift_rule.refresh_from_db()
+            self.assertEqual(shift_plan.shift_rule.required_day_staff, 3)
+            self.assertTrue(
+                ShiftResult.objects.filter(
+                    shift_plan=shift_plan,
+                    staff_member=self.staff_member,
+                    date=date(2026, 8, 1),
+                    shift_type=ShiftResult.ShiftTypeChoices.DAY,
+                ).exists()
+            )
+            return ShiftGenerationResult(status="success", shifts=[])
+
+        with patch(
+            "shifts.views.generate_and_save_shift",
+            side_effect=assert_saved_inputs,
+        ):
+            response = self.client.post(
+                reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
+                self.inline_rule_data(
+                    action="generate",
+                    required_day_staff="3",
+                    **{
+                        f"shift_{self.staff_member.id}_2026-08-01": (
+                            ShiftResult.ShiftTypeChoices.DAY
+                        )
+                    },
+                ),
+            )
+
+        self.assertRedirects(
+            response,
+            reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
+        )
+
+    def test_generation_failure_keeps_valid_inline_changes(self):
+        self.create_rule()
+
+        with patch(
+            "shifts.views.generate_and_save_shift",
+            side_effect=ShiftGenerationError("生成に失敗しました。"),
+        ):
+            response = self.client.post(
+                reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
+                self.inline_rule_data(
+                    action="generate",
+                    required_day_staff="4",
+                    **{
+                        f"shift_{self.staff_member.id}_2026-08-01": (
+                            ShiftResult.ShiftTypeChoices.DAY
+                        )
+                    },
+                ),
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.shift_plan.shift_rule.refresh_from_db()
+        self.assertEqual(self.shift_plan.shift_rule.required_day_staff, 4)
+        self.assertTrue(
+            ShiftResult.objects.filter(
+                shift_plan=self.shift_plan,
+                staff_member=self.staff_member,
+                date=date(2026, 8, 1),
+                shift_type=ShiftResult.ShiftTypeChoices.DAY,
+            ).exists()
+        )
+
+    def test_inline_save_rolls_back_conditions_when_shift_save_fails(self):
+        self.create_rule(required_day_staff=1)
+
+        with patch(
+            "shifts.views.save_manual_shift_results",
+            side_effect=RuntimeError("save failed"),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
+                    self.inline_rule_data(
+                        action="save",
+                        required_day_staff="5",
+                    ),
+                )
+
+        self.shift_plan.shift_rule.refresh_from_db()
+        self.assertEqual(self.shift_plan.shift_rule.required_day_staff, 1)
 
     def create_false_month_boundary_after_night(self):
         self.create_rule(night_shift_next_day_off=False)

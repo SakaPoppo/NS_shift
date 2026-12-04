@@ -256,6 +256,7 @@ class ShiftPlanTrialView(View):
         )
         return {
             "page_title": f"{first_date.year}年{first_date.month}月 シフト生成体験版",
+            "editor_title": f"{first_date.year}/{first_date.month:02d} シフト表（体験版）",
             "shift_rule": context.shift_rule,
             "staff_rows": staff_rows,
             "month_dates": context.month_dates,

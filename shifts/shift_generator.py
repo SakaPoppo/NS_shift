@@ -22,7 +22,8 @@ def generate_shift(shift_plan: ShiftPlan) -> ShiftGenerationResult:
 def generate_and_save_shift(shift_plan: ShiftPlan) -> ShiftGenerationResult:
     """生成結果を ShiftResult へ保存し、ShiftPlan.status を GENERATED へ更新する。"""
 
+    # 外部APIの応答待ち中はDBトランザクションを保持しない。
+    result = generate_shift(shift_plan)
     with transaction.atomic():
-        result = generate_shift(shift_plan)
         persist_generated_shift(shift_plan, result)
-        return result
+    return result
