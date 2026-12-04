@@ -699,6 +699,9 @@ class UserShiftPlanMixin(LoginRequiredMixin):
         display_assignments=None,
         excluded_staff_ids=None,
         generation_issues=None,
+        rule_form=None,
+        active_shift_rule=None,
+        has_unsaved_changes=False,
     ):
         staff_members = list(self.get_staff_members())
         if excluded_staff_ids is None:
@@ -747,7 +750,9 @@ class UserShiftPlanMixin(LoginRequiredMixin):
             staff_summary_issue_levels=issue_markers.staff_summary_issue_levels,
             staff_summary_issue_titles=issue_markers.staff_summary_issue_titles,
         )
-        shift_rule = self.get_shift_rule(shift_plan)
+        shift_rule = active_shift_rule or self.get_shift_rule(shift_plan)
+        if rule_form is None:
+            rule_form = self.get_shift_rule_form(shift_plan)
         carryover_staff_ids = set(
             shift_plan.carryovers.filter(staff_member__in=staff_members).values_list(
                 "staff_member_id",
@@ -757,7 +762,11 @@ class UserShiftPlanMixin(LoginRequiredMixin):
         return {
             "shift_plan": shift_plan,
             "page_title": shift_plan.display_title,
+            "editor_title": f"{shift_plan.year}/{shift_plan.month:02d} シフト表",
             "shift_rule": shift_rule,
+            "rule_form": rule_form,
+            "night_shift_sequence_enabled": rule_form.night_shift_sequence_enabled,
+            "has_unsaved_changes": has_unsaved_changes,
             "staff_rows": staff_rows,
             "month_dates": month_dates,
             "day_headers": day_headers,
@@ -1119,18 +1128,44 @@ class ShiftPlanEditView(UserShiftPlanMixin, View):
             messages.success(request, "勤務データを削除し、希望休・固定休だけの状態へ戻しました。")
             return HttpResponseRedirect(self.get_edit_url(shift_plan))
 
+        inline_conditions_submitted = (
+            request.POST.get("inline_shift_rule_submitted") == "1"
+        )
+        rule_form = self.get_shift_rule_form(
+            shift_plan,
+            data=request.POST if inline_conditions_submitted else None,
+        )
+
         submitted_assignments = parse_submitted_assignments(
             request.POST,
             staff_members,
             month_dates,
             base_fixed_assignments,
         )
+        if inline_conditions_submitted and not rule_form.is_valid():
+            context = self.build_edit_context(
+                shift_plan,
+                display_assignments=submitted_assignments,
+                excluded_staff_ids=submitted_excluded_staff_ids,
+                generation_issues=[],
+                rule_form=rule_form,
+                has_unsaved_changes=True,
+            )
+            return render(request, self.template_name, context)
+
+        active_shift_rule = (
+            rule_form.build_candidate(shift_plan)
+            if inline_conditions_submitted
+            else self.get_shift_rule(shift_plan)
+        )
+        conditions_changed = inline_conditions_submitted and rule_form.has_changed()
         auto_assignment_keys, night_after_conflicts = apply_night_shift_sequences(
             shift_plan,
             month_dates,
             submitted_assignments,
             base_fixed_assignments,
             existing_results_by_key,
+            shift_rule=active_shift_rule,
         )
         validation_errors = validate_manual_assignments(
             shift_plan,
@@ -1140,6 +1175,7 @@ class ShiftPlanEditView(UserShiftPlanMixin, View):
             base_fixed_assignments,
             existing_results_by_key,
             night_after_conflicts,
+            shift_rule=active_shift_rule,
         )
         if validation_errors:
             for error in validation_errors:
@@ -1149,12 +1185,30 @@ class ShiftPlanEditView(UserShiftPlanMixin, View):
                 display_assignments=submitted_assignments,
                 excluded_staff_ids=submitted_excluded_staff_ids,
                 generation_issues=[],
+                rule_form=rule_form,
+                active_shift_rule=active_shift_rule,
+                has_unsaved_changes=True,
             )
             return render(request, self.template_name, context)
 
         if action == "generate":
-            shift_plan.excluded_staffs.set(submitted_excluded_staff_members)
             if len(submitted_excluded_staff_members) == len(staff_members):
+                with transaction.atomic():
+                    if inline_conditions_submitted:
+                        rule_form.save(shift_plan)
+                        if conditions_changed:
+                            track_event(
+                                UserEvent.EventType.SHIFT_RULES_SAVED,
+                                request=request,
+                            )
+                    shift_plan.excluded_staffs.set(submitted_excluded_staff_members)
+                    save_manual_shift_results(
+                        shift_plan,
+                        submitted_assignments,
+                        existing_results_by_key,
+                        auto_assignment_keys,
+                    )
+                    sync_next_month_boundary_assignments(shift_plan)
                 add_generation_issue_message(
                     request,
                     GenerationIssue(
@@ -1172,11 +1226,21 @@ class ShiftPlanEditView(UserShiftPlanMixin, View):
                             severity=GenerationIssueSeverity.ERROR,
                         )
                     ],
+                    rule_form=rule_form,
+                    active_shift_rule=active_shift_rule,
                 )
                 return render(request, self.template_name, context)
             track_event(UserEvent.EventType.GENERATION_STARTED, request=request)
             try:
                 with transaction.atomic():
+                    if inline_conditions_submitted:
+                        rule_form.save(shift_plan)
+                        if conditions_changed:
+                            track_event(
+                                UserEvent.EventType.SHIFT_RULES_SAVED,
+                                request=request,
+                            )
+                    shift_plan.excluded_staffs.set(submitted_excluded_staff_members)
                     save_manual_shift_results(
                         shift_plan,
                         submitted_assignments,
@@ -1184,7 +1248,8 @@ class ShiftPlanEditView(UserShiftPlanMixin, View):
                         auto_assignment_keys,
                     )
                     sync_month_boundary_assignments(shift_plan)
-                    generation_result = generate_and_save_shift(shift_plan)
+                generation_result = generate_and_save_shift(shift_plan)
+                with transaction.atomic():
                     sync_next_month_boundary_assignments(shift_plan)
                     track_event(UserEvent.EventType.GENERATION_SUCCEEDED, request=request)
             except (ShiftGenerationError, MonthBoundaryConflictError) as error:
@@ -1218,6 +1283,10 @@ class ShiftPlanEditView(UserShiftPlanMixin, View):
             return HttpResponseRedirect(self.get_edit_url(shift_plan))
 
         with transaction.atomic():
+            if inline_conditions_submitted:
+                rule_form.save(shift_plan)
+                if conditions_changed:
+                    track_event(UserEvent.EventType.SHIFT_RULES_SAVED, request=request)
             shift_plan.excluded_staffs.set(submitted_excluded_staff_members)
             save_manual_shift_results(
                 shift_plan,
@@ -1227,7 +1296,15 @@ class ShiftPlanEditView(UserShiftPlanMixin, View):
             )
             sync_next_month_boundary_assignments(shift_plan)
         clear_saved_generation_issues(request, shift_plan)
-        messages.success(request, "シフトを保存しました。")
+        messages.success(
+            request,
+            "シフトと条件を保存しました。"
+            if conditions_changed
+            else "シフトを保存しました。",
+        )
+
+        if action == "save_and_edit_conditions":
+            return HttpResponseRedirect(self.get_conditions_url(shift_plan))
 
         return HttpResponseRedirect(self.get_edit_url(shift_plan))
 

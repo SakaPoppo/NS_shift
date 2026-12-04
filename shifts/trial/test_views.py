@@ -60,7 +60,8 @@ class ShiftPlanTrialViewTests(TestCase):
         self.assertContains(response, "リセット")
         self.assertContains(response, "看護師01")
         self.assertContains(response, "CSVダウンロード")
-        self.assertContains(response, "シフト条件を編集")
+        self.assertContains(response, "2026/11 シフト表（体験版）")
+        self.assertContains(response, "例外条件の変更 →")
         self.assertContains(
             response,
             'class="dropdown dropdown-end" data-reset-menu',

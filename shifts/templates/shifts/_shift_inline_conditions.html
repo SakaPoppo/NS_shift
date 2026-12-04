@@ -1,0 +1,59 @@
+<section class="rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm sm:px-4" aria-labelledby="inline-shift-condition-heading" data-inline-shift-rules>
+  <div class="flex flex-col gap-2 xl:flex-row xl:items-end xl:justify-between">
+    <div class="min-w-0 flex-1">
+      <h2 id="inline-shift-condition-heading" class="text-xs font-black tracking-wide text-slate-700">シフト条件</h2>
+      <div class="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1.5 sm:grid-cols-3 lg:grid-cols-6">
+        {% if can_edit_conditions %}
+          <input type="hidden" name="inline_shift_rule_submitted" value="1">
+          <label class="flex min-w-0 flex-col gap-0.5 text-[11px] font-bold text-slate-600">
+            <span>日勤必要数</span>
+            <span class="flex items-center gap-1"><input class="input input-sm w-full bg-white font-black" type="number" name="required_day_staff" min="0" required value="{{ rule_form.required_day_staff.value|default_if_none:'' }}"><small>人</small></span>
+            {% for error in rule_form.required_day_staff.errors %}<small class="text-error">{{ error }}</small>{% endfor %}
+          </label>
+          <label class="flex min-w-0 flex-col gap-0.5 text-[11px] font-bold text-slate-600">
+            <span>夜勤必要数</span>
+            <span class="flex items-center gap-1"><input class="input input-sm w-full bg-white font-black" type="number" name="required_night_staff" min="0" required value="{{ rule_form.required_night_staff.value|default_if_none:'' }}"><small>人</small></span>
+            {% for error in rule_form.required_night_staff.errors %}<small class="text-error">{{ error }}</small>{% endfor %}
+          </label>
+          <label class="flex min-w-0 flex-col gap-0.5 text-[11px] font-bold text-slate-600">
+            <span>リーダー必要数</span>
+            <span class="flex items-center gap-1"><input class="input input-sm w-full bg-white font-black" type="number" name="required_leader_staff" min="0" value="{{ rule_form.required_leader_staff.value|default_if_none:'' }}"><small>人</small></span>
+            {% for error in rule_form.required_leader_staff.errors %}<small class="text-error">{{ error }}</small>{% endfor %}
+          </label>
+          <label class="flex min-w-0 flex-col gap-0.5 text-[11px] font-bold text-slate-600">
+            <span>休日数</span>
+            <span class="flex items-center gap-1"><input class="input input-sm w-full bg-white font-black" type="number" name="off_days_per_staff" min="0" required value="{{ rule_form.off_days_per_staff.value|default_if_none:'' }}"><small>日</small></span>
+            {% for error in rule_form.off_days_per_staff.errors %}<small class="text-error">{{ error }}</small>{% endfor %}
+          </label>
+          <label class="flex min-w-0 flex-col gap-0.5 text-[11px] font-bold text-slate-600">
+            <span>連勤上限</span>
+            <span class="flex items-center gap-1"><input class="input input-sm w-full bg-white font-black" type="number" name="max_consecutive_work_days" min="1" required value="{{ rule_form.max_consecutive_work_days.value|default_if_none:'' }}"><small>日</small></span>
+            {% for error in rule_form.max_consecutive_work_days.errors %}<small class="text-error">{{ error }}</small>{% endfor %}
+          </label>
+          <label class="flex min-w-0 flex-col gap-0.5 text-[11px] font-bold text-slate-600">
+            <span>夜勤の連続</span>
+            <span class="flex h-8 items-center gap-2">
+              <input type="hidden" name="night_shift_next_day_off" value="True">
+              <input type="checkbox" name="night_shift_next_day_off" value="False" class="toggle toggle-info toggle-sm" data-night-shift-sequence-toggle {% if night_shift_sequence_enabled %}checked{% endif %}>
+              <strong data-night-shift-sequence-label>{% if night_shift_sequence_enabled %}ON{% else %}OFF{% endif %}</strong>
+            </span>
+            {% for error in rule_form.night_shift_next_day_off.errors %}<small class="text-error">{{ error }}</small>{% endfor %}
+          </label>
+        {% else %}
+          <div><span class="block text-[11px] font-bold text-slate-600">日勤必要数</span><strong>{{ shift_rule.required_day_staff }}人</strong></div>
+          <div><span class="block text-[11px] font-bold text-slate-600">夜勤必要数</span><strong>{{ shift_rule.required_night_staff }}人</strong></div>
+          <div><span class="block text-[11px] font-bold text-slate-600">リーダー必要数</span><strong>{{ shift_rule.required_leader_staff }}人</strong></div>
+          <div><span class="block text-[11px] font-bold text-slate-600">休日数</span><strong>{{ shift_rule.off_days_per_staff }}日</strong></div>
+          <div><span class="block text-[11px] font-bold text-slate-600">連勤上限</span><strong>{{ shift_rule.max_consecutive_work_days }}日</strong></div>
+          <div><span class="block text-[11px] font-bold text-slate-600">夜勤の連続</span><strong>{% if shift_rule.night_shift_next_day_off %}OFF{% else %}ON{% endif %}</strong></div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if can_edit_conditions %}
+      <a href="{% url 'shifts:conditions' shift_plan.pk %}" class="btn btn-ghost btn-sm shrink-0 text-xs font-bold text-sky-700" data-exception-conditions-link>例外条件の変更 →</a>
+    {% else %}
+      <button type="button" disabled class="btn btn-ghost btn-sm shrink-0 text-xs text-slate-400" title="体験版では利用できません">例外条件の変更 →</button>
+    {% endif %}
+  </div>
+</section>

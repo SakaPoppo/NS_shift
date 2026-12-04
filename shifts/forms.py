@@ -184,8 +184,8 @@ class ShiftRuleForm(forms.Form):
 
             set_widget_attrs(field, **{"class": INPUT_CLASS})
 
-        # POST後の再表示ではユーザー入力を優先し、initial で上書きしない。
-        if shift_rule and not self.is_bound:
+        # バインド済みフォームでも比較用 initial を保持する。表示値は常に POST が優先される。
+        if shift_rule:
             self.initial.update(
                 {
                     "required_day_staff": shift_rule.required_day_staff,
@@ -219,23 +219,40 @@ class ShiftRuleForm(forms.Form):
                 }
             )
 
-    def save(self, shift_plan):
-        shift_rule = self.shift_rule
-        if shift_rule is None:
-            try:
-                shift_rule = shift_plan.shift_rule
-            except ShiftRule.DoesNotExist:
-                shift_rule = ShiftRule(
-                    shift_plan=shift_plan,
-                    max_consecutive_work_days=5,
-                    night_shift_next_day_off=True,
-                )
+    def build_candidate(self, shift_plan):
+        """検証済み入力を反映した、未保存の月共通条件を返す。"""
+        shift_rule = ShiftRule(
+            shift_plan_id=shift_plan.pk,
+            max_consecutive_work_days=5,
+            night_shift_next_day_off=True,
+        )
         shift_rule.required_day_staff = self.cleaned_data["required_day_staff"]
         shift_rule.required_night_staff = self.cleaned_data["required_night_staff"]
         shift_rule.off_days_per_staff = self.cleaned_data["off_days_per_staff"]
         shift_rule.required_leader_staff = self.cleaned_data["required_leader_staff"] or 0
         shift_rule.max_consecutive_work_days = self.cleaned_data["max_consecutive_work_days"]
         shift_rule.night_shift_next_day_off = self.cleaned_data["night_shift_next_day_off"]
+        return shift_rule
+
+    @property
+    def night_shift_sequence_enabled(self):
+        """画面上の「夜勤の連続」トグル値を返す。"""
+        if self.is_bound:
+            value = self.data.get("night_shift_next_day_off")
+        else:
+            value = self.initial.get("night_shift_next_day_off", True)
+        return not coerce_bool(value)
+
+    def save(self, shift_plan):
+        candidate = self.build_candidate(shift_plan)
+        shift_rule = self.shift_rule
+        if shift_rule is None:
+            try:
+                shift_rule = shift_plan.shift_rule
+            except ShiftRule.DoesNotExist:
+                shift_rule = candidate
+        for field_name in self.fields:
+            setattr(shift_rule, field_name, getattr(candidate, field_name))
         shift_rule.save()
         self.shift_rule = shift_rule
         return shift_rule

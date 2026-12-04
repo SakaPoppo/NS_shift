@@ -1,0 +1,41 @@
+<dialog id="shift-edit-guide" class="modal" aria-labelledby="shift-edit-guide-title">
+  <div class="modal-box max-h-[85vh] max-w-3xl overflow-y-auto rounded-2xl bg-white p-0">
+    <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3">
+      <h2 id="shift-edit-guide-title" class="text-base font-black text-slate-900">🔰 はじめて使う方へ</h2>
+      <form method="dialog"><button class="btn btn-ghost btn-sm btn-square" aria-label="ガイドを閉じる">✕</button></form>
+    </div>
+    <div class="space-y-6 px-5 py-4 text-sm text-slate-700">
+      <section aria-labelledby="shift-workflow-heading">
+        <h3 id="shift-workflow-heading" class="font-black text-slate-900">シフト作成の流れ</h3>
+        <ol class="mt-2 grid gap-2 md:grid-cols-3">
+          <li class="rounded-xl bg-sky-50 p-3"><strong>STEP1：条件・勤務希望を入力</strong><p class="mt-1 text-xs leading-5">上部の条件とシフト表を編集します。</p></li>
+          <li class="rounded-xl bg-sky-50 p-3"><strong>STEP2：入力内容を保存</strong><p class="mt-1 text-xs leading-5">「保存」で条件とシフトをまとめて保存します。</p></li>
+          <li class="rounded-xl bg-sky-50 p-3"><strong>STEP3：シフトを生成</strong><p class="mt-1 text-xs leading-5">未保存の変更があっても、検証・保存後に生成します。</p></li>
+        </ol>
+      </section>
+      <section aria-labelledby="shift-type-guide-heading">
+        <h3 id="shift-type-guide-heading" class="font-black text-slate-900">勤務区分ガイド</h3>
+        <dl class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div class="shift-guide-item"><dt class="border-amber-200 bg-amber-100 text-amber-800">日</dt><dd>日勤</dd></div>
+          <div class="shift-guide-item"><dt class="border-sky-200 bg-sky-100 text-sky-800">夜</dt><dd>夜勤</dd></div>
+          <div class="shift-guide-item"><dt class="border-violet-200 bg-violet-100 text-violet-800">明</dt><dd>夜勤明け</dd></div>
+          <div class="shift-guide-item"><dt class="border-rose-200 bg-rose-100 text-rose-800">休</dt><dd>公休</dd></div>
+          <div class="shift-guide-item"><dt class="border-red-200 bg-red-100 text-red-800">希</dt><dd>希望休</dd></div>
+          <div class="shift-guide-item"><dt class="border-pink-200 bg-pink-100 text-pink-800">有</dt><dd>有給</dd></div>
+          <div class="shift-guide-item"><dt class="border-pink-200 bg-pink-100 text-pink-800">特</dt><dd>特別休暇</dd></div>
+          <div class="shift-guide-item"><dt class="border-emerald-200 bg-emerald-100 text-emerald-800">研</dt><dd>研修</dd></div>
+        </dl>
+      </section>
+      <section aria-labelledby="shift-calculation-guide-heading">
+        <h3 id="shift-calculation-guide-heading" class="font-black text-slate-900">集計・計算ルール</h3>
+        <dl class="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+          <div><dt class="font-bold">月休日に含む</dt><dd class="text-xs">公休・希望休</dd></div>
+          <div><dt class="font-bold">月休日に含まない</dt><dd class="text-xs">明け・有給・特別休暇・研修</dd></div>
+          <div><dt class="font-bold">連勤に含む</dt><dd class="text-xs">日勤・夜勤・明け・研修</dd></div>
+          <div><dt class="font-bold">勤務人数に含む</dt><dd class="text-xs">日勤・夜勤。生成対象外スタッフは日別集計から除外します。</dd></div>
+        </dl>
+      </section>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button aria-label="ガイドを閉じる">close</button></form>
+</dialog>

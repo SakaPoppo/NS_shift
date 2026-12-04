@@ -147,6 +147,27 @@ class UserEventTests(TestCase):
         )
         return plan
 
+    def test_inline_rule_change_records_one_rule_saved_event(self):
+        plan = self.setup_plan()
+        staff_member = StaffMember.objects.get(user=self.user)
+        data = {
+            "action": "save",
+            "inline_shift_rule_submitted": "1",
+            "generation_target_selection_submitted": "1",
+            "generation_target_staff_ids": str(staff_member.id),
+            "required_day_staff": "2",
+            "required_night_staff": "0",
+            "required_leader_staff": "0",
+            "off_days_per_staff": "0",
+            "max_consecutive_work_days": "5",
+            "night_shift_next_day_off": "True",
+        }
+
+        self.post(reverse("shifts:edit", args=[plan.pk]), data)
+        self.post(reverse("shifts:edit", args=[plan.pk]), data)
+
+        self.assertEqual(self.events(), ["shift_rules_saved"])
+
     def test_generation_and_regeneration(self):
         plan = self.setup_plan()
         with patch(
