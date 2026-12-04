@@ -2205,9 +2205,6 @@ class ShiftRuleWorkflowTests(TestCase):
         )
         self.assertContains(response, "window.requestAnimationFrame")
         self.assertContains(response, "HTMLFormElement.prototype.submit.call")
-        self.assertContains(response, 'id="unsaved-exception-dialog"')
-        self.assertContains(response, "保存して移動")
-        self.assertContains(response, "保存せず移動")
 
     def test_shift_save_processing_still_works(self):
         self.create_common_rule()
@@ -3706,7 +3703,6 @@ class ShiftGenerateViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "このフィールドは必須です。")
-        self.assertContains(response, 'data-initial-dirty="true"')
         self.shift_plan.shift_rule.refresh_from_db()
         self.assertEqual(self.shift_plan.shift_rule.required_day_staff, 1)
         self.assertFalse(ShiftResult.objects.filter(shift_plan=self.shift_plan).exists())
@@ -3788,24 +3784,6 @@ class ShiftGenerateViewTests(TestCase):
                 shift_type=ShiftResult.ShiftTypeChoices.DAY,
             ).exists()
         )
-
-    def test_save_and_edit_conditions_redirects_only_after_successful_save(self):
-        self.create_rule()
-
-        response = self.client.post(
-            reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
-            self.inline_rule_data(
-                action="save_and_edit_conditions",
-                required_day_staff="5",
-            ),
-        )
-
-        self.assertRedirects(
-            response,
-            reverse("shifts:conditions", kwargs={"pk": self.shift_plan.pk}),
-        )
-        self.shift_plan.shift_rule.refresh_from_db()
-        self.assertEqual(self.shift_plan.shift_rule.required_day_staff, 5)
 
     def test_inline_save_rolls_back_conditions_when_shift_save_fails(self):
         self.create_rule(required_day_staff=1)

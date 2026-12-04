@@ -64,7 +64,6 @@
         class="min-w-0 max-w-full space-y-2"
         aria-busy="false"
         data-night-shift-next-day-off="{{ shift_rule.night_shift_next_day_off|yesno:'true,false' }}"
-        data-initial-dirty="{{ has_unsaved_changes|yesno:'true,false' }}"
       >
         {% csrf_token %}
         <input type="hidden" name="generation_target_selection_submitted" value="1">
@@ -348,7 +347,6 @@
   </section>
 
   {% include "shifts/_shift_edit_guide_modal.html" %}
-  {% include "shifts/_shift_unsaved_dialog.html" %}
 
   <div
     id="shift-generation-loading"
@@ -383,44 +381,12 @@
 
   <script>
     (() => {
-      const shiftForm = document.getElementById("shift-plan-form");
       const guideDialog = document.getElementById("shift-edit-guide");
-      const exceptionDialog = document.getElementById("unsaved-exception-dialog");
-      const exceptionLink = document.querySelector("[data-exception-conditions-link]");
-      const saveBeforeException = document.querySelector("[data-save-before-exception]");
       const sequenceToggle = document.querySelector("[data-night-shift-sequence-toggle]");
       const sequenceLabel = document.querySelector("[data-night-shift-sequence-label]");
 
       document.querySelector("[data-guide-open]")?.addEventListener("click", () => {
         guideDialog?.showModal();
-      });
-
-      const serializeForm = () => {
-        const values = [...new FormData(shiftForm).entries()]
-          .filter(([name]) => name !== "csrfmiddlewaretoken" && name !== "action")
-          .map(([name, value]) => `${name}=${String(value)}`)
-          .sort();
-        return JSON.stringify(values);
-      };
-      const initialFormState = serializeForm();
-      const hasUnsavedChanges = () =>
-        shiftForm.dataset.initialDirty === "true" || serializeForm() !== initialFormState;
-
-      exceptionLink?.addEventListener("click", (event) => {
-        if (!hasUnsavedChanges()) return;
-        event.preventDefault();
-        exceptionDialog?.showModal();
-      });
-
-      saveBeforeException?.addEventListener("click", () => {
-        if (!shiftForm.reportValidity()) return;
-        const actionInput = document.createElement("input");
-        actionInput.type = "hidden";
-        actionInput.name = "action";
-        actionInput.value = "save_and_edit_conditions";
-        shiftForm.appendChild(actionInput);
-        exceptionDialog?.close();
-        shiftForm.requestSubmit();
       });
 
       const updateSequenceLabel = () => {

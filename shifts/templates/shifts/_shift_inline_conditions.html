@@ -51,7 +51,7 @@
     </div>
 
     {% if can_edit_conditions %}
-      <a href="{% url 'shifts:conditions' shift_plan.pk %}" class="btn btn-ghost btn-sm shrink-0 text-xs font-bold text-sky-700" data-exception-conditions-link>例外条件の変更 →</a>
+      <a href="{% url 'shifts:conditions' shift_plan.pk %}" class="btn btn-ghost btn-sm shrink-0 text-xs font-bold text-sky-700">例外条件の変更 →</a>
     {% else %}
       <button type="button" disabled class="btn btn-ghost btn-sm shrink-0 text-xs text-slate-400" title="体験版では利用できません">例外条件の変更 →</button>
     {% endif %}

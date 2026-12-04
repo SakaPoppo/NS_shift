@@ -701,7 +701,6 @@ class UserShiftPlanMixin(LoginRequiredMixin):
         generation_issues=None,
         rule_form=None,
         active_shift_rule=None,
-        has_unsaved_changes=False,
     ):
         staff_members = list(self.get_staff_members())
         if excluded_staff_ids is None:
@@ -766,7 +765,6 @@ class UserShiftPlanMixin(LoginRequiredMixin):
             "shift_rule": shift_rule,
             "rule_form": rule_form,
             "night_shift_sequence_enabled": rule_form.night_shift_sequence_enabled,
-            "has_unsaved_changes": has_unsaved_changes,
             "staff_rows": staff_rows,
             "month_dates": month_dates,
             "day_headers": day_headers,
@@ -1149,7 +1147,6 @@ class ShiftPlanEditView(UserShiftPlanMixin, View):
                 excluded_staff_ids=submitted_excluded_staff_ids,
                 generation_issues=[],
                 rule_form=rule_form,
-                has_unsaved_changes=True,
             )
             return render(request, self.template_name, context)
 
@@ -1187,7 +1184,6 @@ class ShiftPlanEditView(UserShiftPlanMixin, View):
                 generation_issues=[],
                 rule_form=rule_form,
                 active_shift_rule=active_shift_rule,
-                has_unsaved_changes=True,
             )
             return render(request, self.template_name, context)
 
@@ -1302,9 +1298,6 @@ class ShiftPlanEditView(UserShiftPlanMixin, View):
             if conditions_changed
             else "シフトを保存しました。",
         )
-
-        if action == "save_and_edit_conditions":
-            return HttpResponseRedirect(self.get_conditions_url(shift_plan))
 
         return HttpResponseRedirect(self.get_edit_url(shift_plan))
 
