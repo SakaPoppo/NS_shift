@@ -17,12 +17,14 @@
     "night_ability_total",
   ];
   const DESKTOP_DIMENSIONS = {
+    number: 28,
     target: 44,
     name: 128,
     level: 36,
     day: 40,
   };
   const NARROW_DIMENSIONS = {
+    number: 22,
     target: 36,
     name: 88,
     level: 32,
@@ -82,6 +84,7 @@
 
   const calculateAutoScale = (availableWidth, dayCount, dimensions) => {
     const totalWidth =
+      dimensions.number +
       dimensions.target +
       dimensions.name +
       dimensions.level +
@@ -99,12 +102,16 @@
 
     const applyScale = (scale, dimensions) => {
       const fixedWidth =
-        (dimensions.target + dimensions.name + dimensions.level) * scale;
+        (dimensions.number +
+          dimensions.target +
+          dimensions.name +
+          dimensions.level) * scale;
       const dayWidth = dimensions.day * scale;
       const gridWidth = fixedWidth + (dayCount + 3) * dayWidth;
       const setPixels = (name, value) =>
         grid.style.setProperty(name, `${value.toFixed(2)}px`);
 
+      setPixels("--number-width", dimensions.number * scale);
       setPixels("--target-width", dimensions.target * scale);
       setPixels("--name-width", dimensions.name * scale);
       setPixels("--level-width", dimensions.level * scale);

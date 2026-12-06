@@ -2170,19 +2170,22 @@ class ShiftRuleWorkflowTests(TestCase):
             reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk})
         )
 
-        self.assertContains(response, "2026/08 シフト表")
+        self.assertContains(response, "2026年")
+        self.assertContains(response, "8月")
+        self.assertContains(response, "シフト表")
         self.assertContains(response, "シフト条件")
         self.assertContains(response, 'name="required_day_staff"')
         self.assertContains(response, 'name="required_night_staff"')
         self.assertContains(response, 'name="required_leader_staff"')
         self.assertContains(response, 'name="off_days_per_staff"')
         self.assertContains(response, 'name="max_consecutive_work_days"')
-        self.assertContains(response, "夜勤の連続")
-        self.assertContains(response, "例外条件の変更 →")
+        self.assertContains(response, "夜勤連続")
+        self.assertContains(response, "例外条件の変更")
         self.assertContains(response, reverse("shifts:conditions", kwargs={"pk": self.shift_plan.pk}))
         self.assertNotContains(response, 'id="shift-settings-sidebar"')
         self.assertNotContains(response, "data-settings-open")
-        self.assertContains(response, "🔰 はじめて使う方へ")
+        self.assertContains(response, "🔰")
+        self.assertContains(response, "はじめて使う方へ")
         self.assertContains(response, 'id="shift-edit-guide"')
         self.assertContains(response, "勤務区分ガイド")
         self.assertContains(response, "集計・計算ルール")
@@ -3857,10 +3860,16 @@ class ShiftGenerateViewTests(TestCase):
             r'/static/shifts/shift_plan_grid(?:\.[0-9a-f]+)?\.js',
         )
         self.assertContains(response, "data-shift-grid-scroll")
+        self.assertContains(response, "data-shift-plan-title")
+        self.assertContains(response, "shift-action-bar")
+        self.assertContains(response, 'class="shift-condition-card ', count=6)
+        self.assertContains(response, 'aria-label="日勤必要数"')
         self.assertNotContains(response, "data-shift-grid-zoom")
         self.assertNotContains(response, 'option value="60"')
         self.assertNotContains(response, 'option value="120"')
         self.assertContains(response, "data-shift-staff-row")
+        self.assertContains(response, 'data-staff-row-number="1"')
+        self.assertContains(response, "sticky shift-number", count=2)
         self.assertContains(response, "data-ability-level")
         self.assertContains(response, 'data-staff-summary="day"')
         self.assertContains(response, 'data-staff-summary="night"')
@@ -3872,7 +3881,7 @@ class ShiftGenerateViewTests(TestCase):
         self.assertContains(response, "shift-sticky-right shift-summary-day")
         self.assertContains(
             response,
-            '<th colspan="3" class="shift-summary-label',
+            '<th colspan="4" class="shift-summary-label',
             count=4,
         )
         self.assertContains(response, "data-validation-stale-indicator")

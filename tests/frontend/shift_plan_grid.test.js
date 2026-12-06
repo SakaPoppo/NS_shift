@@ -80,7 +80,7 @@ test("同じ集計値ではDOMを書き換えない", () => {
 });
 
 test("自動倍率は画面幅に応じて末日まで収まる倍率を計算する", () => {
-  const dimensions = { target: 44, name: 128, level: 36, day: 40 };
+  const dimensions = { number: 28, target: 44, name: 128, level: 36, day: 40 };
 
   assert.equal(calculateAutoScale(2000, 31, dimensions), 1);
   assert.ok(calculateAutoScale(400, 31, dimensions) < 0.3);
@@ -88,6 +88,7 @@ test("自動倍率は画面幅に応じて末日まで収まる倍率を計算�
   assert.ok(calculateAutoScale(1200, 31, dimensions) < 0.8);
 
   const narrowDimensions = {
+    number: 22,
     target: 36,
     name: 88,
     level: 32,
@@ -95,7 +96,8 @@ test("自動倍率は画面幅に応じて末日まで収まる倍率を計算�
   };
   const narrowScale = calculateAutoScale(358, 31, narrowDimensions);
   const scaledWidth =
-    (narrowDimensions.target +
+    (narrowDimensions.number +
+      narrowDimensions.target +
       narrowDimensions.name +
       narrowDimensions.level +
       34 * narrowDimensions.day) *
@@ -113,6 +115,7 @@ test("自動倍率は画面幅に応じて末日まで収まる倍率を計算�
         responsiveDimensions
       );
       const totalWidth =
+        responsiveDimensions.number +
         responsiveDimensions.target +
         responsiveDimensions.name +
         responsiveDimensions.level +
