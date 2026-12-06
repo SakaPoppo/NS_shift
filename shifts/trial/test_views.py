@@ -77,6 +77,17 @@ class ShiftPlanTrialViewTests(TestCase):
         self.assertIn("data-generation-target-checkbox", content)
         self.assertIn("checked", content)
         self.assertIn("disabled", content)
+        self.assertRegex(
+            content,
+            r'/static/shifts/shift_plan_grid(?:\.[0-9a-f]+)?\.css',
+        )
+        self.assertRegex(
+            content,
+            r'/static/shifts/shift_plan_grid(?:\.[0-9a-f]+)?\.js',
+        )
+        self.assertNotIn("data-shift-grid-zoom", content)
+        self.assertIn('data-staff-summary="day"', content)
+        self.assertIn('data-day-summary="day_count"', content)
 
     def test_top_page_links_to_trial(self):
         response = self.client.get(reverse("core:top_page"))

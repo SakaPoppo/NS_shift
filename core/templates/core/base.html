@@ -13,6 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
     <!-- django-tailwind が生成した CSS を読み込む -->
     {% tailwind_css %}
+    {% block extra_css %}{% endblock %}
   </head>
   <body class="min-h-screen bg-page font-sans font-medium text-ink">
     <!-- ページ全体の縦レイアウト -->

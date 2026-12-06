@@ -1,0 +1,154 @@
+/* Scope geometry to this shared editor; include padding and borders in each column. */
+#shift-plan-form .shift-grid-scroll {
+  max-height: var(--shift-grid-viewport-height, calc(100dvh - 12rem));
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+#shift-plan-form .shift-grid {
+  --target-width: 44px;
+  --name-width: 128px;
+  --level-width: 36px;
+  --day-width: 40px;
+  --row-height: 33px;
+  --summary-row-height: 25px;
+  --entry-height: 28px;
+  --grid-font-size: 11px;
+  --header-day-size: 13px;
+  --checkbox-size: 16px;
+  --badge-height: 20px;
+  --role-badge-size: 20px;
+  --cell-pad-x: 2px;
+  --cell-pad-y: 2px;
+  --fixed-width: calc(var(--target-width) + var(--name-width) + var(--level-width));
+  width: var(--grid-width, calc(var(--fixed-width) + (var(--day-count) + 3) * var(--day-width)));
+}
+
+#shift-plan-form .shift-grid th,
+#shift-plan-form .shift-grid td {
+  box-sizing: border-box;
+  padding: var(--cell-pad-y) var(--cell-pad-x) !important;
+  font-size: var(--grid-font-size) !important;
+}
+
+#shift-plan-form .shift-grid tbody > tr { height: var(--row-height); }
+#shift-plan-form .shift-target { width: var(--target-width); left: 0; }
+
+#shift-plan-form .shift-name {
+  width: var(--name-width);
+  left: var(--target-width);
+  padding-left: calc(var(--cell-pad-x) * 2) !important;
+  padding-right: calc(var(--cell-pad-x) * 2) !important;
+}
+
+#shift-plan-form .shift-level {
+  width: var(--level-width);
+  left: calc(var(--target-width) + var(--name-width));
+}
+
+#shift-plan-form .shift-day { width: var(--day-width); }
+#shift-plan-form .shift-grid tfoot th[colspan="3"] { width: var(--fixed-width); }
+
+#shift-plan-form .shift-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background-color: var(--color-slate-50, #f8fafc);
+}
+
+#shift-plan-form .shift-grid thead .shift-target,
+#shift-plan-form .shift-grid thead .shift-name,
+#shift-plan-form .shift-grid thead .shift-level,
+#shift-plan-form .shift-grid thead .shift-sticky-right { z-index: 60; }
+
+#shift-plan-form .shift-grid tbody .shift-target,
+#shift-plan-form .shift-grid tbody .shift-name,
+#shift-plan-form .shift-grid tbody .shift-level {
+  position: sticky;
+  z-index: 30;
+  background-color: white;
+}
+
+#shift-plan-form .shift-grid .shift-sticky-right {
+  position: sticky;
+  z-index: 25;
+  width: var(--day-width);
+  background-color: var(--color-slate-50, #f8fafc);
+}
+
+#shift-plan-form .shift-grid .shift-summary-off { right: 0; }
+#shift-plan-form .shift-grid .shift-summary-night { right: var(--day-width); }
+#shift-plan-form .shift-grid .shift-summary-day { right: calc(var(--day-width) + var(--day-width)); }
+
+#shift-plan-form .shift-grid tfoot tr > * {
+  position: sticky;
+  z-index: 40;
+  height: var(--summary-row-height);
+  background-color: var(--color-slate-50, #f8fafc);
+}
+
+#shift-plan-form .shift-grid tfoot tr:nth-last-child(1) > * { bottom: 0; }
+#shift-plan-form .shift-grid tfoot tr:nth-last-child(2) > * { bottom: var(--summary-row-height); }
+#shift-plan-form .shift-grid tfoot tr:nth-last-child(3) > * { bottom: calc(var(--summary-row-height) + var(--summary-row-height)); }
+#shift-plan-form .shift-grid tfoot tr:nth-last-child(4) > * { bottom: calc(var(--summary-row-height) + var(--summary-row-height) + var(--summary-row-height)); }
+
+#shift-plan-form .shift-grid tfoot .shift-summary-label {
+  left: 0;
+  z-index: 55;
+  min-width: var(--fixed-width);
+  max-width: var(--fixed-width);
+}
+
+#shift-plan-form .shift-grid tfoot .shift-sticky-right { z-index: 55; }
+
+#shift-plan-form .shift-grid .shift-entry {
+  height: var(--entry-height) !important;
+  border-radius: var(--entry-radius, 7px);
+  font-size: var(--grid-font-size) !important;
+}
+
+#shift-plan-form .shift-grid [data-generation-target-checkbox] {
+  width: var(--checkbox-size);
+  height: var(--checkbox-size);
+}
+
+#shift-plan-form .shift-grid .shift-role-badge {
+  width: var(--role-badge-size) !important;
+  height: var(--role-badge-size) !important;
+  font-size: max(3px, calc(var(--grid-font-size) - 1px)) !important;
+}
+
+#shift-plan-form .shift-grid .shift-level-badge {
+  height: var(--badge-height) !important;
+  padding-inline: var(--cell-pad-x) !important;
+  font-size: max(3px, calc(var(--grid-font-size) - 1px)) !important;
+}
+
+#shift-plan-form .shift-grid thead th > div:first-child {
+  font-size: var(--grid-font-size) !important;
+}
+
+#shift-plan-form .shift-grid thead th > div:nth-child(2) {
+  font-size: var(--header-day-size) !important;
+}
+
+#shift-plan-form [data-server-validation-marker][data-validation-stale="true"] {
+  box-shadow: inset 0 0 0 1px var(--color-slate-300, #cbd5e1) !important;
+  opacity: 0.72;
+}
+
+/* Keep sticky cells opaque and avoid a filter stacking context on the entire row. */
+#shift-plan-form .shift-grid .shift-excluded > th,
+#shift-plan-form .shift-grid .shift-excluded > td {
+  background-color: var(--color-slate-200, #e2e8f0);
+}
+
+#shift-plan-form .shift-grid .shift-excluded > :is(th, td) > * {
+  filter: grayscale(0.4) brightness(0.95);
+}
+
+@media (max-width: 640px) {
+  #shift-plan-form .shift-grid-scroll { scrollbar-gutter: auto; }
+}
