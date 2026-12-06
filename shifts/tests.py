@@ -3840,6 +3840,43 @@ class ShiftGenerateViewTests(TestCase):
         self.assertContains(response, "② 初期状態にリセット")
         self.assertContains(response, "希望休・固定休だけの初期状態に戻します。")
 
+    def test_edit_view_exposes_live_summary_and_grid_display_hooks(self):
+        self.create_rule()
+
+        response = self.client.get(
+            reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk})
+        )
+
+        content = response.content.decode()
+        self.assertRegex(
+            content,
+            r'/static/shifts/shift_plan_grid(?:\.[0-9a-f]+)?\.css',
+        )
+        self.assertRegex(
+            content,
+            r'/static/shifts/shift_plan_grid(?:\.[0-9a-f]+)?\.js',
+        )
+        self.assertContains(response, "data-shift-grid-scroll")
+        self.assertNotContains(response, "data-shift-grid-zoom")
+        self.assertNotContains(response, 'option value="60"')
+        self.assertNotContains(response, 'option value="120"')
+        self.assertContains(response, "data-shift-staff-row")
+        self.assertContains(response, "data-ability-level")
+        self.assertContains(response, 'data-staff-summary="day"')
+        self.assertContains(response, 'data-staff-summary="night"')
+        self.assertContains(response, 'data-staff-summary="off"')
+        self.assertContains(response, 'data-day-summary="day_count"')
+        self.assertContains(response, 'data-day-summary="night_count"')
+        self.assertContains(response, 'data-day-summary="day_ability_total"')
+        self.assertContains(response, 'data-day-summary="night_ability_total"')
+        self.assertContains(response, "shift-sticky-right shift-summary-day")
+        self.assertContains(
+            response,
+            '<th colspan="3" class="shift-summary-label',
+            count=4,
+        )
+        self.assertContains(response, "data-validation-stale-indicator")
+
     def test_generate_action_shows_success_message(self):
         self.create_rule(max_consecutive_work_days=31)
 

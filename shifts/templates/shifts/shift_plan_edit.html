@@ -1,37 +1,14 @@
 {% extends "core/base.html" %}
+{% load static %}
 
 {% block title %}{{ page_title }} | Ns Shift{% endblock %}
 
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'shifts/shift_plan_grid.css' %}">
+{% endblock %}
+
 {% block content %}
   <style>
-    /* Scope geometry to this shared editor; include padding and borders in each column. */
-    #shift-plan-form .shift-grid {
-      --target-width: 44px;
-      --name-width: 128px;
-      --level-width: 36px;
-      --day-width: 40px;
-      --fixed-width: calc(var(--target-width) + var(--name-width) + var(--level-width));
-      width: calc(var(--fixed-width) + (var(--day-count) + 3) * var(--day-width));
-    }
-    #shift-plan-form .shift-grid th,
-    #shift-plan-form .shift-grid td { box-sizing: border-box; }
-    #shift-plan-form .shift-grid tbody > tr { height: 33px; }
-    #shift-plan-form .shift-target { width: var(--target-width); left: 0; }
-    #shift-plan-form .shift-name { width: var(--name-width); left: var(--target-width); }
-    #shift-plan-form .shift-level {
-      width: var(--level-width);
-      left: calc(var(--target-width) + var(--name-width));
-    }
-    #shift-plan-form .shift-day { width: var(--day-width); }
-    #shift-plan-form .shift-grid tfoot th[colspan="3"] { width: var(--fixed-width); }
-    /* Keep sticky cells opaque and avoid a filter stacking context on the entire row. */
-    #shift-plan-form .shift-grid .shift-excluded > th,
-    #shift-plan-form .shift-grid .shift-excluded > td {
-      background-color: var(--color-slate-200, #e2e8f0);
-    }
-    #shift-plan-form .shift-grid .shift-excluded > :is(th, td) > * {
-      filter: grayscale(0.4) brightness(0.95);
-    }
     .shift-guide-item {
       display: flex;
       align-items: center;
@@ -84,6 +61,7 @@
                 <div class="mr-3 flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-600 sm:mr-5">
                   <span class="rounded-md bg-sky-50 px-2 py-1 text-sky-800">生成対象 <span data-generation-target-count>{{ generation_target_count }}</span>名</span>
                   <span class="rounded-md bg-slate-100 px-2 py-1 text-slate-600">対象外 <span data-excluded-staff-count>{{ excluded_staff_count }}</span>名</span>
+                  <span data-validation-stale-indicator hidden class="rounded-md bg-amber-100 px-2 py-1 text-amber-800">警告は未検証</span>
                 </div>
                 {% if can_save %}
                   <button
@@ -160,8 +138,8 @@
             </div>
           </div>
 
-          <div class="overflow-x-auto">
-            <table class="shift-grid table-fixed border-separate border-spacing-0" style="--day-count: {{ month_dates|length }};">
+          <div data-shift-grid-scroll class="shift-grid-scroll">
+            <table data-shift-grid data-day-count="{{ month_dates|length }}" class="shift-grid table-fixed border-separate border-spacing-0" style="--day-count: {{ month_dates|length }};">
               <colgroup>
                 <col class="shift-target">
                 <col class="shift-name">
@@ -182,7 +160,7 @@
                     Lv
                   </th>
                   {% for header in day_headers %}
-                    <th class="border-b border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center {% if header.issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif header.issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if header.issue_title %} title="{{ header.issue_title }}"{% endif %}>
+                    <th class="border-b border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center {% if header.issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif header.issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if header.issue_level %} data-server-validation-marker{% endif %}{% if header.issue_title %} title="{{ header.issue_title }}"{% endif %}>
                       <div class="text-[11px] font-bold {% if header.is_sunday or header.is_holiday %}text-red-500{% elif header.is_saturday %}text-sky-600{% else %}text-slate-500{% endif %}">
                         {{ header.weekday_label }}
                       </div>
@@ -191,13 +169,13 @@
                       </div>
                     </th>
                   {% endfor %}
-                  <th class="border-b border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] font-bold text-slate-700">
+                  <th class="shift-sticky-right shift-summary-day border-b border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] font-bold text-slate-700">
                     日勤
                   </th>
-                  <th class="border-b border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] font-bold text-slate-700">
+                  <th class="shift-sticky-right shift-summary-night border-b border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] font-bold text-slate-700">
                     夜勤
                   </th>
-                  <th class="border-b border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] font-bold text-slate-700">
+                  <th class="shift-sticky-right shift-summary-off border-b border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] font-bold text-slate-700">
                     休み
                   </th>
                 </tr>
@@ -205,7 +183,7 @@
 
               <tbody>
                 {% for row in staff_rows %}
-                  <tr{% if row.is_excluded %} class="shift-excluded"{% endif %}>
+                  <tr data-shift-staff-row data-staff-id="{{ row.staff_member.id }}" data-ability-level="{{ row.staff_member.ability_level }}"{% if row.is_excluded %} class="shift-excluded"{% endif %}>
                     <td class="sticky shift-target z-10 border-b border-r border-slate-200 bg-white px-1 py-1 text-center align-middle">
                       <input
                         type="checkbox"
@@ -221,9 +199,9 @@
                     <th class="sticky shift-name z-10 border-b border-r border-slate-200 bg-white px-2 py-1 text-left align-middle">
                       <div class="flex min-w-0 items-center gap-1.5 text-xs font-black text-slate-900">
                         {% if row.staff_member.role == "leader" %}
-                          <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-amber-300 bg-amber-200 text-[10px] font-black text-amber-800" title="リーダー">L</span>
+                          <span class="shift-role-badge inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-amber-300 bg-amber-200 text-[10px] font-black text-amber-800" title="リーダー">L</span>
                         {% else %}
-                          <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-100 text-[10px] font-black text-slate-600" title="メンバー">M</span>
+                          <span class="shift-role-badge inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-100 text-[10px] font-black text-slate-600" title="メンバー">M</span>
                         {% endif %}
                         <span class="min-w-0 truncate whitespace-nowrap" title="{{ row.staff_member.name }}">
                           {{ row.staff_member.name }}
@@ -231,7 +209,7 @@
                       </div>
                     </th>
                     <td class="sticky shift-level z-10 border-b border-r border-slate-200 bg-white px-1 py-1 text-center text-xs font-bold text-slate-700">
-                      <span class="inline-flex h-5 items-center rounded-md border px-1 text-[10px] font-black {% if row.staff_member.ability_level == 1 %}border-[#D5EAF7] bg-[#EEF7FC] text-[#0C5F84]{% elif row.staff_member.ability_level == 2 %}border-[#B8DCF3] bg-[#D7ECFA] text-[#075985]{% elif row.staff_member.ability_level == 3 %}border-[#7CC5EC] bg-[#A9D7F4] text-[#075985]{% elif row.staff_member.ability_level == 4 %}border-[#2F9CB8] bg-[#47AFC8] text-white{% else %}border-[#0B5E79] bg-[#0F6F8F] text-white{% endif %}">Lv{{ row.staff_member.ability_level }}</span>
+                      <span class="shift-level-badge inline-flex h-5 items-center rounded-md border px-1 text-[10px] font-black {% if row.staff_member.ability_level == 1 %}border-[#D5EAF7] bg-[#EEF7FC] text-[#0C5F84]{% elif row.staff_member.ability_level == 2 %}border-[#B8DCF3] bg-[#D7ECFA] text-[#075985]{% elif row.staff_member.ability_level == 3 %}border-[#7CC5EC] bg-[#A9D7F4] text-[#075985]{% elif row.staff_member.ability_level == 4 %}border-[#2F9CB8] bg-[#47AFC8] text-white{% else %}border-[#0B5E79] bg-[#0F6F8F] text-white{% endif %}">Lv{{ row.staff_member.ability_level }}</span>
                     </td>
 
                     {% for cell in row.cells %}
@@ -242,7 +220,8 @@
                             data-staff-id="{{ row.staff_member.id }}"
                             data-date="{{ cell.date|date:'Y-m-d' }}"
                             data-shift-value="{{ cell.value }}"
-                            class="relative flex h-7 items-center justify-center rounded-lg border text-center text-xs font-black shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] {{ cell.display_classes }}"
+                            {% if cell.issue_level %}data-server-validation-marker{% endif %}
+                            class="shift-entry relative flex h-7 items-center justify-center rounded-lg border text-center text-xs font-black shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] {{ cell.display_classes }}"
                             title="{% if cell.issue_title %}{{ cell.issue_title }}{% elif cell.has_conflict %}{{ cell.conflict_message }}{% else %}{{ cell.display_label }}{% endif %}"
                           >
                             <span>{{ cell.display_label }}</span>
@@ -264,7 +243,8 @@
                             data-date="{{ cell.date|date:'Y-m-d' }}"
                             data-shift-value="{{ cell.value }}"
                             data-night-shift-auto="{{ cell.is_night_shift_auto|yesno:'true,false' }}"
-                            class="h-7 w-full appearance-none rounded-lg border px-0 text-center text-xs font-black shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] outline-none transition focus:scale-[1.02] focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 {{ cell.display_classes }}"
+                            {% if cell.issue_level %}data-server-validation-marker{% endif %}
+                            class="shift-entry h-7 w-full appearance-none rounded-lg border px-0 text-center text-xs font-black shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] outline-none transition focus:scale-[1.02] focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 {{ cell.display_classes }}"
                             {% if cell.issue_title %}title="{{ cell.issue_title }}"{% endif %}
                           >
                             {% if cell.value == "after_night" %}
@@ -278,9 +258,9 @@
                       </td>
                     {% endfor %}
 
-                    <td class="border-b border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] font-bold text-slate-700">{{ row.stats.day }}</td>
-                    <td class="border-b border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] {% if row.night_issue_level %}text-error font-bold{% else %}text-slate-700 font-bold{% endif %} {% if row.night_issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif row.night_issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if row.night_issue_title %} title="{{ row.night_issue_title }}"{% endif %}>{{ row.stats.night }}</td>
-                    <td class="border-b border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] {% if row.off_issue_level %}text-error font-bold{% else %}text-slate-700 font-bold{% endif %} {% if row.off_issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif row.off_issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if row.off_issue_title %} title="{{ row.off_issue_title }}"{% endif %}>{{ row.stats.off }}</td>
+                    <td data-staff-summary="day" data-staff-id="{{ row.staff_member.id }}" class="shift-sticky-right shift-summary-day border-b border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] font-bold text-slate-700">{{ row.stats.day }}</td>
+                    <td data-staff-summary="night" data-staff-id="{{ row.staff_member.id }}" class="shift-sticky-right shift-summary-night border-b border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] {% if row.night_issue_level %}text-error font-bold{% else %}text-slate-700 font-bold{% endif %} {% if row.night_issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif row.night_issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if row.night_issue_level %} data-server-validation-marker{% endif %}{% if row.night_issue_title %} title="{{ row.night_issue_title }}"{% endif %}>{{ row.stats.night }}</td>
+                    <td data-staff-summary="off" data-staff-id="{{ row.staff_member.id }}" class="shift-sticky-right shift-summary-off border-b border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] {% if row.off_issue_level %}text-error font-bold{% else %}text-slate-700 font-bold{% endif %} {% if row.off_issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif row.off_issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if row.off_issue_level %} data-server-validation-marker{% endif %}{% if row.off_issue_title %} title="{{ row.off_issue_title }}"{% endif %}>{{ row.stats.off }}</td>
                   </tr>
                 {% empty %}
                   <tr>
@@ -293,49 +273,49 @@
 
               <tfoot>
                 {% for summary in day_summary_rows %}
-                  <tr>
-                    <th colspan="3" class="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
+                  <tr class="shift-summary-row">
+                    <th colspan="3" class="shift-summary-label border-r border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
                       日別集計 日勤人数
                     </th>
                     {% for value in summary.values %}
-                      <td class="border-r border-b border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] {% if value.day_issue_level %}text-error font-bold{% else %}text-slate-700 font-bold{% endif %} {% if value.day_issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif value.day_issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if value.day_issue_title %} title="{{ value.day_issue_title }}"{% endif %}>{{ value.day_count }}</td>
+                      <td data-day-summary="day_count" data-date="{{ value.date|date:'Y-m-d' }}" class="border-r border-b border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] {% if value.day_issue_level %}text-error font-bold{% else %}text-slate-700 font-bold{% endif %} {% if value.day_issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif value.day_issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if value.day_issue_level %} data-server-validation-marker{% endif %}{% if value.day_issue_title %} title="{{ value.day_issue_title }}"{% endif %}>{{ value.day_count }}</td>
                     {% endfor %}
-                    <td class="border-r border-b border-slate-200 bg-slate-50"></td>
-                    <td class="border-r border-b border-slate-200 bg-slate-50"></td>
-                    <td class="border-b border-slate-200 bg-slate-50"></td>
+                    <td class="shift-sticky-right shift-summary-day border-r border-b border-slate-200 bg-slate-50"></td>
+                    <td class="shift-sticky-right shift-summary-night border-r border-b border-slate-200 bg-slate-50"></td>
+                    <td class="shift-sticky-right shift-summary-off border-b border-slate-200 bg-slate-50"></td>
                   </tr>
-                  <tr>
-                    <th colspan="3" class="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
+                  <tr class="shift-summary-row">
+                    <th colspan="3" class="shift-summary-label border-r border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
                       日別集計 夜勤人数
                     </th>
                     {% for value in summary.values %}
-                      <td class="border-r border-b border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] {% if value.night_issue_level %}text-error font-bold{% else %}text-slate-700 font-bold{% endif %} {% if value.night_issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif value.night_issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if value.night_issue_title %} title="{{ value.night_issue_title }}"{% endif %}>{{ value.night_count }}</td>
+                      <td data-day-summary="night_count" data-date="{{ value.date|date:'Y-m-d' }}" class="border-r border-b border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] {% if value.night_issue_level %}text-error font-bold{% else %}text-slate-700 font-bold{% endif %} {% if value.night_issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif value.night_issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if value.night_issue_level %} data-server-validation-marker{% endif %}{% if value.night_issue_title %} title="{{ value.night_issue_title }}"{% endif %}>{{ value.night_count }}</td>
                     {% endfor %}
-                    <td class="border-r border-b border-slate-200 bg-slate-50"></td>
-                    <td class="border-r border-b border-slate-200 bg-slate-50"></td>
-                    <td class="border-b border-slate-200 bg-slate-50"></td>
+                    <td class="shift-sticky-right shift-summary-day border-r border-b border-slate-200 bg-slate-50"></td>
+                    <td class="shift-sticky-right shift-summary-night border-r border-b border-slate-200 bg-slate-50"></td>
+                    <td class="shift-sticky-right shift-summary-off border-b border-slate-200 bg-slate-50"></td>
                   </tr>
-                  <tr>
-                    <th colspan="3" class="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
+                  <tr class="shift-summary-row">
+                    <th colspan="3" class="shift-summary-label border-r border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
                       日別集計 日勤能力
                     </th>
                     {% for value in summary.values %}
-                      <td class="border-r border-b border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] {% if value.day_ability_issue_level %}text-error font-bold{% else %}text-slate-700 font-bold{% endif %} {% if value.day_ability_issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif value.day_ability_issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if value.day_ability_issue_title %} title="{{ value.day_ability_issue_title }}"{% endif %}>{{ value.day_ability_total }}</td>
+                      <td data-day-summary="day_ability_total" data-date="{{ value.date|date:'Y-m-d' }}" class="border-r border-b border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] {% if value.day_ability_issue_level %}text-error font-bold{% else %}text-slate-700 font-bold{% endif %} {% if value.day_ability_issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif value.day_ability_issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if value.day_ability_issue_level %} data-server-validation-marker{% endif %}{% if value.day_ability_issue_title %} title="{{ value.day_ability_issue_title }}"{% endif %}>{{ value.day_ability_total }}</td>
                     {% endfor %}
-                    <td class="border-r border-b border-slate-200 bg-slate-50"></td>
-                    <td class="border-r border-b border-slate-200 bg-slate-50"></td>
-                    <td class="border-b border-slate-200 bg-slate-50"></td>
+                    <td class="shift-sticky-right shift-summary-day border-r border-b border-slate-200 bg-slate-50"></td>
+                    <td class="shift-sticky-right shift-summary-night border-r border-b border-slate-200 bg-slate-50"></td>
+                    <td class="shift-sticky-right shift-summary-off border-b border-slate-200 bg-slate-50"></td>
                   </tr>
-                  <tr>
-                    <th colspan="3" class="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
+                  <tr class="shift-summary-row">
+                    <th colspan="3" class="shift-summary-label border-r border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
                       日別集計 夜勤能力
                     </th>
                     {% for value in summary.values %}
-                      <td class="border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] {% if value.night_ability_issue_level %}text-error font-bold{% else %}text-slate-700 font-bold{% endif %} {% if value.night_ability_issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif value.night_ability_issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if value.night_ability_issue_title %} title="{{ value.night_ability_issue_title }}"{% endif %}>{{ value.night_ability_total }}</td>
+                      <td data-day-summary="night_ability_total" data-date="{{ value.date|date:'Y-m-d' }}" class="border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] {% if value.night_ability_issue_level %}text-error font-bold{% else %}text-slate-700 font-bold{% endif %} {% if value.night_ability_issue_level == 'error' %}ring-2 ring-inset ring-error/70{% elif value.night_ability_issue_level == 'warning' %}ring-2 ring-inset ring-warning/60{% endif %}"{% if value.night_ability_issue_level %} data-server-validation-marker{% endif %}{% if value.night_ability_issue_title %} title="{{ value.night_ability_issue_title }}"{% endif %}>{{ value.night_ability_total }}</td>
                     {% endfor %}
-                    <td class="border-r border-slate-200 bg-slate-50"></td>
-                    <td class="border-r border-slate-200 bg-slate-50"></td>
-                    <td class="bg-slate-50"></td>
+                    <td class="shift-sticky-right shift-summary-day border-r border-slate-200 bg-slate-50"></td>
+                    <td class="shift-sticky-right shift-summary-night border-r border-slate-200 bg-slate-50"></td>
+                    <td class="shift-sticky-right shift-summary-off bg-slate-50"></td>
                   </tr>
                 {% endfor %}
               </tfoot>
@@ -662,4 +642,5 @@
       window.addEventListener("pageshow", resetGenerationLoading);
     })();
   </script>
+  <script src="{% static 'shifts/shift_plan_grid.js' %}"></script>
 {% endblock %}
