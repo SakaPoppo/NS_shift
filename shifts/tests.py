@@ -3864,6 +3864,13 @@ class ShiftGenerateViewTests(TestCase):
         self.assertContains(response, "shift-action-bar")
         self.assertContains(response, 'class="shift-condition-card ', count=6)
         self.assertContains(response, 'aria-label="日勤必要数"')
+        self.assertContains(response, 'title="夜勤の連続を一度だけ許容する"')
+        self.assertContains(response, 'class="shift-guide-rule-icon ', count=12)
+        self.assertNotContains(response, "明け・有給・特別休暇・研修")
+        self.assertLess(
+            content.index("data-inline-shift-rules"),
+            content.index("data-shift-plan-title"),
+        )
         self.assertNotContains(response, "data-shift-grid-zoom")
         self.assertNotContains(response, 'option value="60"')
         self.assertNotContains(response, 'option value="120"')

@@ -181,9 +181,11 @@
 }
 
 #shift-plan-form .shift-condition-panel {
-  border-block: 1px solid #e2e8f0;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
   background: #fff;
   padding: 0.5rem 0.75rem;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
 }
 
 #shift-plan-form .shift-condition-layout {
@@ -363,5 +365,25 @@
   border-width: 1px;
   border-radius: 0.375rem;
   padding: 0.125rem 0.25rem;
+  font-weight: 900;
+}
+
+.shift-guide-rule-icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.25rem;
+}
+
+.shift-guide-rule-icon {
+  display: inline-flex;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  align-items: center;
+  justify-content: center;
+  border-width: 1px;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
   font-weight: 900;
 }

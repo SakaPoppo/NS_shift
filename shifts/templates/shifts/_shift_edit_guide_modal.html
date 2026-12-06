@@ -29,10 +29,39 @@
       <section aria-labelledby="shift-calculation-guide-heading">
         <h3 id="shift-calculation-guide-heading" class="font-black text-slate-900">集計・計算ルール</h3>
         <dl class="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-          <div><dt class="font-bold">月休日に含む</dt><dd class="text-xs">公休・希望休</dd></div>
-          <div><dt class="font-bold">月休日に含まない</dt><dd class="text-xs">明け・有給・特別休暇・研修</dd></div>
-          <div><dt class="font-bold">連勤に含む</dt><dd class="text-xs">日勤・夜勤・明け・研修</dd></div>
-          <div><dt class="font-bold">勤務人数に含む</dt><dd class="text-xs">日勤・夜勤。生成対象外スタッフは日別集計から除外します。</dd></div>
+          <div>
+            <dt class="font-bold">月休日に含む</dt>
+            <dd class="shift-guide-rule-icons">
+              <span class="shift-guide-rule-icon border-rose-200 bg-rose-100 text-rose-800" title="公休" aria-label="公休">休</span>
+              <span class="shift-guide-rule-icon border-red-200 bg-red-100 text-red-800" title="希望休" aria-label="希望休">希</span>
+            </dd>
+          </div>
+          <div>
+            <dt class="font-bold">月休日に含まない</dt>
+            <dd class="shift-guide-rule-icons">
+              <span class="shift-guide-rule-icon border-violet-200 bg-violet-100 text-violet-800" title="夜勤明け" aria-label="夜勤明け">明</span>
+              <span class="shift-guide-rule-icon border-pink-200 bg-pink-100 text-pink-800" title="有給" aria-label="有給">有</span>
+              <span class="shift-guide-rule-icon border-pink-200 bg-pink-100 text-pink-800" title="特別休暇" aria-label="特別休暇">特</span>
+              <span class="shift-guide-rule-icon border-emerald-200 bg-emerald-100 text-emerald-800" title="研修" aria-label="研修">研</span>
+            </dd>
+          </div>
+          <div>
+            <dt class="font-bold">連勤に含む</dt>
+            <dd class="shift-guide-rule-icons">
+              <span class="shift-guide-rule-icon border-amber-200 bg-amber-100 text-amber-800" title="日勤" aria-label="日勤">日</span>
+              <span class="shift-guide-rule-icon border-sky-200 bg-sky-100 text-sky-800" title="夜勤" aria-label="夜勤">夜</span>
+              <span class="shift-guide-rule-icon border-violet-200 bg-violet-100 text-violet-800" title="夜勤明け" aria-label="夜勤明け">明</span>
+              <span class="shift-guide-rule-icon border-emerald-200 bg-emerald-100 text-emerald-800" title="研修" aria-label="研修">研</span>
+            </dd>
+          </div>
+          <div>
+            <dt class="font-bold">勤務人数に含む</dt>
+            <dd class="shift-guide-rule-icons">
+              <span class="shift-guide-rule-icon border-amber-200 bg-amber-100 text-amber-800" title="日勤" aria-label="日勤">日</span>
+              <span class="shift-guide-rule-icon border-sky-200 bg-sky-100 text-sky-800" title="夜勤" aria-label="夜勤">夜</span>
+              <span class="text-xs">生成対象外スタッフは日別集計から除外します。</span>
+            </dd>
+          </div>
         </dl>
       </section>
     </div>

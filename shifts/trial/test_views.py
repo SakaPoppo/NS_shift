@@ -92,6 +92,11 @@ class ShiftPlanTrialViewTests(TestCase):
         self.assertIn("data-shift-plan-title", content)
         self.assertIn("shift-action-bar", content)
         self.assertEqual(content.count('class="shift-condition-card '), 6)
+        self.assertIn('title="夜勤の連続を一度だけ許容する"', content)
+        self.assertLess(
+            content.index("data-inline-shift-rules"),
+            content.index("data-shift-plan-title"),
+        )
         self.assertIn('data-staff-row-number="1"', content)
         self.assertIn('data-staff-summary="day"', content)
         self.assertIn('data-day-summary="day_count"', content)
