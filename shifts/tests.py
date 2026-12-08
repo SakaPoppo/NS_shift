@@ -2169,20 +2169,29 @@ class ShiftRuleWorkflowTests(TestCase):
         response = self.client.get(
             reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk})
         )
+        content = response.content.decode()
 
-        self.assertContains(response, "2026/08 シフト表")
+        self.assertContains(response, 'title="表示順">No.</th>')
+        self.assertRegex(
+            content,
+            r'/static/core/alerts(?:\.[0-9a-f]+)?\.js',
+        )
+        self.assertContains(response, "2026年")
+        self.assertContains(response, "8月")
+        self.assertContains(response, "シフト表")
         self.assertContains(response, "シフト条件")
         self.assertContains(response, 'name="required_day_staff"')
         self.assertContains(response, 'name="required_night_staff"')
         self.assertContains(response, 'name="required_leader_staff"')
         self.assertContains(response, 'name="off_days_per_staff"')
         self.assertContains(response, 'name="max_consecutive_work_days"')
-        self.assertContains(response, "夜勤の連続")
-        self.assertContains(response, "例外条件の変更 →")
+        self.assertContains(response, "夜勤連続")
+        self.assertContains(response, "例外条件の変更")
         self.assertContains(response, reverse("shifts:conditions", kwargs={"pk": self.shift_plan.pk}))
         self.assertNotContains(response, 'id="shift-settings-sidebar"')
         self.assertNotContains(response, "data-settings-open")
-        self.assertContains(response, "🔰 はじめて使う方へ")
+        self.assertContains(response, "🔰")
+        self.assertContains(response, "はじめて使う方へ")
         self.assertContains(response, 'id="shift-edit-guide"')
         self.assertContains(response, "勤務区分ガイド")
         self.assertContains(response, "集計・計算ルール")
@@ -3842,6 +3851,8 @@ class ShiftGenerateViewTests(TestCase):
 
     def test_edit_view_exposes_live_summary_and_grid_display_hooks(self):
         self.create_rule()
+        self.staff_member.role = StaffMember.RoleChoices.LEADER
+        self.staff_member.save(update_fields=["role"])
 
         response = self.client.get(
             reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk})
@@ -3857,10 +3868,45 @@ class ShiftGenerateViewTests(TestCase):
             r'/static/shifts/shift_plan_grid(?:\.[0-9a-f]+)?\.js',
         )
         self.assertContains(response, "data-shift-grid-scroll")
+        self.assertContains(response, "data-shift-plan-title")
+        self.assertContains(response, "shift-action-bar")
+        self.assertContains(
+            response,
+            'data-guide-open aria-controls="shift-edit-guide"',
+            count=1,
+        )
+        self.assertContains(response, 'class="shift-condition-card ', count=6)
+        self.assertContains(response, 'aria-label="日勤必要数"')
+        self.assertContains(response, 'class="shift-condition-icon ', count=6)
+        self.assertContains(response, 'class="shift-condition-popover"', count=6)
+        self.assertContains(response, "夜勤の連続を一度だけ許容する")
+        self.assertNotContains(response, 'title="夜勤の連続を一度だけ許容する"')
+        self.assertContains(response, "data-shift-toolbar")
+        self.assertContains(
+            response,
+            'class="min-w-0 max-w-full overflow-visible rounded-2xl',
+        )
+        self.assertContains(response, 'class="shift-guide-rule-icon ', count=12)
+        self.assertNotContains(response, "明け・有給・特別休暇・研修")
+        self.assertLess(
+            content.index("data-inline-shift-rules"),
+            content.index("data-shift-plan-title"),
+        )
+        self.assertLess(
+            content.index("data-shift-plan-title"),
+            content.index("data-guide-open"),
+        )
+        self.assertLess(
+            content.index("data-guide-open"),
+            content.index("shift-action-bar"),
+        )
         self.assertNotContains(response, "data-shift-grid-zoom")
         self.assertNotContains(response, 'option value="60"')
         self.assertNotContains(response, 'option value="120"')
         self.assertContains(response, "data-shift-staff-row")
+        self.assertContains(response, 'data-staff-row-number="1"')
+        self.assertContains(response, "shift-role-badge-leader")
+        self.assertContains(response, "sticky shift-number", count=2)
         self.assertContains(response, "data-ability-level")
         self.assertContains(response, 'data-staff-summary="day"')
         self.assertContains(response, 'data-staff-summary="night"')
@@ -3872,10 +3918,10 @@ class ShiftGenerateViewTests(TestCase):
         self.assertContains(response, "shift-sticky-right shift-summary-day")
         self.assertContains(
             response,
-            '<th colspan="3" class="shift-summary-label',
+            '<th colspan="4" class="shift-summary-label',
             count=4,
         )
-        self.assertContains(response, "data-validation-stale-indicator")
+        self.assertNotContains(response, "警告は未検証")
 
     def test_generate_action_shows_success_message(self):
         self.create_rule(max_consecutive_work_days=31)
@@ -3900,6 +3946,10 @@ class ShiftGenerateViewTests(TestCase):
             )
 
         self.assertContains(response, "シフトを生成しました")
+        self.assertContains(response, "data-message-region")
+        self.assertContains(response, "data-dismissible-alert")
+        self.assertContains(response, "data-alert-dismiss")
+        self.assertContains(response, 'aria-label="通知を閉じる"')
         self.assertNotContains(response, "処理時間の上限に達したため、")
 
     def test_generate_action_shows_structured_success_message(self):
@@ -4195,7 +4245,7 @@ class ShiftGenerateViewTests(TestCase):
         self.assertContains(response, "シフトを生成しました")
         self.assertContains(
             response,
-            '<p class="mt-0.5 break-words text-sm font-medium leading-6 text-base-content/80">日勤人数が設定を下回っています：',
+            '<p class="mt-0.5 break-words text-sm font-medium leading-5 text-base-content/80">日勤人数が設定を下回っています：',
             count=1,
         )
         self.assertNotContains(

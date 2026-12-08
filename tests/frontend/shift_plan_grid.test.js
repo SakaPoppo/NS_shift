@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const {
   calculateSummaries,
   calculateAutoScale,
+  calculateGridViewportHeight,
   updateTextIfChanged,
 } = require("../../shifts/static/shifts/shift_plan_grid.js");
 
@@ -79,15 +80,16 @@ test("同じ集計値ではDOMを書き換えない", () => {
   assert.equal(element.textContent, "4");
 });
 
-test("自動倍率は画面幅に応じて末日まで収まる倍率を計算する", () => {
-  const dimensions = { target: 44, name: 128, level: 36, day: 40 };
+test("自動倍率は画面幅に応じて表を余白なく収める倍率を計算する", () => {
+  const dimensions = { number: 28, target: 44, name: 128, level: 36, day: 40 };
 
-  assert.equal(calculateAutoScale(2000, 31, dimensions), 1);
+  assert.ok(calculateAutoScale(2000, 31, dimensions) > 1);
   assert.ok(calculateAutoScale(400, 31, dimensions) < 0.3);
   assert.ok(calculateAutoScale(1200, 31, dimensions) > 0.7);
   assert.ok(calculateAutoScale(1200, 31, dimensions) < 0.8);
 
   const narrowDimensions = {
+    number: 22,
     target: 36,
     name: 88,
     level: 32,
@@ -95,7 +97,8 @@ test("自動倍率は画面幅に応じて末日まで収まる倍率を計算�
   };
   const narrowScale = calculateAutoScale(358, 31, narrowDimensions);
   const scaledWidth =
-    (narrowDimensions.target +
+    (narrowDimensions.number +
+      narrowDimensions.target +
       narrowDimensions.name +
       narrowDimensions.level +
       34 * narrowDimensions.day) *
@@ -113,11 +116,33 @@ test("自動倍率は画面幅に応じて末日まで収まる倍率を計算�
         responsiveDimensions
       );
       const totalWidth =
+        responsiveDimensions.number +
         responsiveDimensions.target +
         responsiveDimensions.name +
         responsiveDimensions.level +
         (dayCount + 3) * responsiveDimensions.day;
-      assert.ok(totalWidth * scale <= availableWidth + 1e-9);
+      assert.ok(Math.abs(totalWidth * scale - availableWidth) <= 1e-9);
     });
   });
+});
+
+test("通知バナーの有無でstableTopが同じならgrid縦サイズは変わらない", () => {
+  const withoutMessage = calculateGridViewportHeight(900, 300, 0);
+  const withMessage = calculateGridViewportHeight(900, 352, 52);
+
+  assert.equal(withMessage, withoutMessage);
+  assert.equal(withoutMessage, 588);
+});
+
+test("grid縦サイズはviewportの変化に追従しminimumHeightを守る", () => {
+  assert.equal(calculateGridViewportHeight(1000, 300, 0), 688);
+  assert.equal(calculateGridViewportHeight(1200, 300, 0), 888);
+  assert.equal(calculateGridViewportHeight(400, 300, 0), 260);
+  assert.equal(calculateGridViewportHeight(400, 300, 0, 12, 300), 300);
+});
+
+test("負の通知領域高と負の計算結果は安全に丸める", () => {
+  assert.equal(calculateGridViewportHeight(900, 300, -100), 588);
+  assert.equal(calculateGridViewportHeight(100, 300, 0), 260);
+  assert.equal(calculateGridViewportHeight(900, 100, 300), 888);
 });

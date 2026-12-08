@@ -60,8 +60,11 @@ class ShiftPlanTrialViewTests(TestCase):
         self.assertContains(response, "リセット")
         self.assertContains(response, "看護師01")
         self.assertContains(response, "CSVダウンロード")
-        self.assertContains(response, "2026/11 シフト表（体験版）")
-        self.assertContains(response, "例外条件の変更 →")
+        self.assertContains(response, "2026年")
+        self.assertContains(response, "11月")
+        self.assertContains(response, "シフト表")
+        self.assertContains(response, "（体験版）")
+        self.assertContains(response, "例外条件の変更")
         self.assertContains(
             response,
             'class="dropdown dropdown-end" data-reset-menu',
@@ -86,6 +89,18 @@ class ShiftPlanTrialViewTests(TestCase):
             r'/static/shifts/shift_plan_grid(?:\.[0-9a-f]+)?\.js',
         )
         self.assertNotIn("data-shift-grid-zoom", content)
+        self.assertIn("data-shift-plan-title", content)
+        self.assertIn("shift-action-bar", content)
+        self.assertEqual(content.count('class="shift-condition-card '), 6)
+        self.assertEqual(content.count('class="shift-condition-icon '), 6)
+        self.assertEqual(content.count('class="shift-condition-popover"'), 6)
+        self.assertIn("夜勤の連続を一度だけ許容する", content)
+        self.assertNotIn('title="夜勤の連続を一度だけ許容する"', content)
+        self.assertLess(
+            content.index("data-inline-shift-rules"),
+            content.index("data-shift-plan-title"),
+        )
+        self.assertIn('data-staff-row-number="1"', content)
         self.assertIn('data-staff-summary="day"', content)
         self.assertIn('data-day-summary="day_count"', content)
 

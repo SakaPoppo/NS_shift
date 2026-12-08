@@ -8,33 +8,8 @@
 {% endblock %}
 
 {% block content %}
-  <style>
-    .shift-guide-item {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    .shift-guide-item dt {
-      display: inline-flex;
-      min-width: 1.75rem;
-      justify-content: center;
-      border-width: 1px;
-      border-radius: 0.375rem;
-      padding: 0.125rem 0.25rem;
-      font-weight: 900;
-    }
-  </style>
   <section class="w-full px-2 py-2 sm:px-3 lg:px-4">
     <div class="min-w-0 space-y-2">
-      <header class="flex flex-wrap items-center justify-between gap-2 px-1">
-        <h1 class="text-xl font-black tracking-tight text-slate-900 sm:text-2xl">
-          {{ editor_title|default:page_title }}
-        </h1>
-        <button type="button" class="btn btn-ghost btn-sm text-sky-700" data-guide-open aria-controls="shift-edit-guide">
-          🔰 はじめて使う方へ
-        </button>
-      </header>
-
       <form
         id="shift-plan-form"
         method="post"
@@ -47,28 +22,27 @@
 
         {% include "shifts/_shift_inline_conditions.html" %}
 
-        {% if missing_previous_staff_members %}
-          <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
-            前月シフトを取得できないスタッフは月を跨いだ連続勤務を自動では考慮できません。前月末が夜勤だった場合の月初の勤務は、前月シフトを確認して設定してください。
-          </div>
-        {% endif %}
-
-        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div class="border-b border-slate-200 bg-slate-50 px-3 py-2 sm:px-4">
-            <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-              <h2 class="text-sm font-black tracking-wide text-slate-900">シフト表</h2>
-              <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
-                <div class="mr-3 flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-600 sm:mr-5">
+        <div class="min-w-0 max-w-full overflow-visible rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="border-b border-slate-200 bg-slate-50 px-3 py-2 sm:px-4" data-shift-toolbar>
+            <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                <h1 data-shift-plan-title class="whitespace-nowrap text-lg font-black tracking-tight text-slate-700 sm:text-xl">
+                  {{ month_dates.0.year }}年 <span class="ml-1">{{ month_dates.0.month }}月</span> <span class="ml-1">シフト表</span>{% if not can_edit_conditions %}<span class="ml-1 text-sm text-slate-500">（体験版）</span>{% endif %}
+                </h1>
+                <button type="button" class="shift-guide-action" data-guide-open aria-controls="shift-edit-guide"><span aria-hidden="true">🔰</span><span>はじめて使う方へ</span></button>
+              </div>
+              <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+                <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-600">
                   <span class="rounded-md bg-sky-50 px-2 py-1 text-sky-800">生成対象 <span data-generation-target-count>{{ generation_target_count }}</span>名</span>
                   <span class="rounded-md bg-slate-100 px-2 py-1 text-slate-600">対象外 <span data-excluded-staff-count>{{ excluded_staff_count }}</span>名</span>
-                  <span data-validation-stale-indicator hidden class="rounded-md bg-amber-100 px-2 py-1 text-amber-800">警告は未検証</span>
                 </div>
+                <div class="shift-action-bar flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
                 {% if can_save %}
                   <button
                     type="submit"
                     name="action"
                     value="save"
-                    class="btn btn-primary h-10 min-h-10 rounded-lg border-brand-500 bg-brand-500 px-4 text-sm text-white hover:border-brand-600 hover:bg-brand-600"
+                    class="btn btn-outline h-10 min-h-10 rounded-lg border-sky-300 bg-white px-4 text-sm text-sky-800 hover:border-sky-400 hover:bg-sky-50"
                   >
                     保存
                   </button>
@@ -103,7 +77,7 @@
                   <summary class="btn btn-error btn-outline h-10 min-h-10 rounded-lg px-4 text-sm">
                     リセット
                   </summary>
-                  <ul class="menu dropdown-content z-20 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+                  <ul class="menu dropdown-content mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
                     <li class="px-3 py-2 text-xs font-medium leading-5 text-slate-500">
                       リセット方法を選択してください。
                     </li>
@@ -134,13 +108,21 @@
                   </ul>
                   </details>
                 {% endif %}
+                </div>
               </div>
             </div>
           </div>
 
+          {% if missing_previous_staff_members %}
+            <div class="m-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+              前月シフトを取得できないスタッフは月を跨いだ連続勤務を自動では考慮できません。前月末が夜勤だった場合の月初の勤務は、前月シフトを確認して設定してください。
+            </div>
+          {% endif %}
+
           <div data-shift-grid-scroll class="shift-grid-scroll">
             <table data-shift-grid data-day-count="{{ month_dates|length }}" class="shift-grid table-fixed border-separate border-spacing-0" style="--day-count: {{ month_dates|length }};">
               <colgroup>
+                <col class="shift-number">
                 <col class="shift-target">
                 <col class="shift-name">
                 <col class="shift-level">
@@ -149,6 +131,7 @@
               </colgroup>
               <thead class="bg-slate-50">
                 <tr>
+                  <th class="sticky shift-number z-30 border-b border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] font-black text-slate-600" title="表示順">No.</th>
                   <th class="sticky shift-target z-30 border-b border-r border-slate-200 bg-slate-50 px-1 py-1 text-center text-[11px] font-black text-slate-700">
                     <span class="block leading-tight">生成</span>
                     <span class="block leading-tight">対象</span>
@@ -183,7 +166,13 @@
 
               <tbody>
                 {% for row in staff_rows %}
-                  <tr data-shift-staff-row data-staff-id="{{ row.staff_member.id }}" data-ability-level="{{ row.staff_member.ability_level }}"{% if row.is_excluded %} class="shift-excluded"{% endif %}>
+                  <tr
+                    data-shift-staff-row
+                    data-staff-id="{{ row.staff_member.id }}"
+                    data-ability-level="{{ row.staff_member.ability_level }}"
+                    {% if row.is_excluded %}class="shift-excluded"{% endif %}
+                  >
+                    <th scope="row" class="sticky shift-number z-10 border-b border-r border-slate-200 bg-white px-0.5 py-1 text-center text-[11px] font-bold text-slate-500" data-staff-row-number="{{ forloop.counter }}">{{ forloop.counter }}</th>
                     <td class="sticky shift-target z-10 border-b border-r border-slate-200 bg-white px-1 py-1 text-center align-middle">
                       <input
                         type="checkbox"
@@ -199,7 +188,7 @@
                     <th class="sticky shift-name z-10 border-b border-r border-slate-200 bg-white px-2 py-1 text-left align-middle">
                       <div class="flex min-w-0 items-center gap-1.5 text-xs font-black text-slate-900">
                         {% if row.staff_member.role == "leader" %}
-                          <span class="shift-role-badge inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-amber-300 bg-amber-200 text-[10px] font-black text-amber-800" title="リーダー">L</span>
+                          <span class="shift-role-badge shift-role-badge-leader inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[10px] font-black" title="リーダー">L</span>
                         {% else %}
                           <span class="shift-role-badge inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-100 text-[10px] font-black text-slate-600" title="メンバー">M</span>
                         {% endif %}
@@ -264,7 +253,7 @@
                   </tr>
                 {% empty %}
                   <tr>
-                    <td colspan="{{ month_dates|length|add:'6' }}" class="px-6 py-10 text-center text-xs font-medium text-slate-500">
+                    <td colspan="{{ month_dates|length|add:'7' }}" class="px-6 py-10 text-center text-xs font-medium text-slate-500">
                       在籍中のスタッフが登録されていません。
                     </td>
                   </tr>
@@ -274,7 +263,7 @@
               <tfoot>
                 {% for summary in day_summary_rows %}
                   <tr class="shift-summary-row">
-                    <th colspan="3" class="shift-summary-label border-r border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
+                    <th colspan="4" class="shift-summary-label border-r border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
                       日別集計 日勤人数
                     </th>
                     {% for value in summary.values %}
@@ -285,7 +274,7 @@
                     <td class="shift-sticky-right shift-summary-off border-b border-slate-200 bg-slate-50"></td>
                   </tr>
                   <tr class="shift-summary-row">
-                    <th colspan="3" class="shift-summary-label border-r border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
+                    <th colspan="4" class="shift-summary-label border-r border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
                       日別集計 夜勤人数
                     </th>
                     {% for value in summary.values %}
@@ -296,7 +285,7 @@
                     <td class="shift-sticky-right shift-summary-off border-b border-slate-200 bg-slate-50"></td>
                   </tr>
                   <tr class="shift-summary-row">
-                    <th colspan="3" class="shift-summary-label border-r border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
+                    <th colspan="4" class="shift-summary-label border-r border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
                       日別集計 日勤能力
                     </th>
                     {% for value in summary.values %}
@@ -307,7 +296,7 @@
                     <td class="shift-sticky-right shift-summary-off border-b border-slate-200 bg-slate-50"></td>
                   </tr>
                   <tr class="shift-summary-row">
-                    <th colspan="3" class="shift-summary-label border-r border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
+                    <th colspan="4" class="shift-summary-label border-r border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-bold text-slate-700">
                       日別集計 夜勤能力
                     </th>
                     {% for value in summary.values %}

@@ -58,7 +58,7 @@
       <!-- 未ログイン時はヘッダーとフッターの間で本文を中央に置き、上下の距離を揃える -->
       <main class="flex-1 pb-8 {% if request.user.is_authenticated %}pt-16{% else %}flex flex-col justify-center pt-24{% endif %}">
         {% if messages %}
-          <div class="mx-auto w-full max-w-[1280px] px-5 pt-5 sm:px-8 lg:px-10">
+          <div data-message-region class="mx-auto w-full max-w-[1280px] px-5 pt-5 sm:px-8 lg:px-10">
             <div class="space-y-3">
               {% for message in messages %} <!-- メッセージ表示 -->
                 {% if "error" in message.tags %}
@@ -91,6 +91,7 @@
         </div>
       </footer>
     </div>
+    <script src="{% static 'core/alerts.js' %}" defer></script>
     {% block extra_js %}{% endblock %}
   </body>
 </html>
