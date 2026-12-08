@@ -9,14 +9,22 @@ from .shift_generation.persistence import persist_generated_shift
 from .shift_generation.persistence import (
     save_generated_shift_results as save_generated_shift_results,
 )
+from .shift_generation.types import GenerationContext, ShiftGenerationResult
 from .shift_generation.types import ShiftGenerationError as ShiftGenerationError
-from .shift_generation.types import ShiftGenerationResult
+
+
+def generate_shift_from_context(
+    context: GenerationContext,
+) -> ShiftGenerationResult:
+    """構築済みコンテキストを使い、DBトランザクション外で生成する。"""
+
+    return generate_with_optimizer_api(context)
 
 
 def generate_shift(shift_plan: ShiftPlan) -> ShiftGenerationResult:
     """シフト表1か月分の勤務を自動生成し、結果をメモリ上で返す。"""
 
-    return generate_with_optimizer_api(load_generation_context(shift_plan))
+    return generate_shift_from_context(load_generation_context(shift_plan))
 
 
 def generate_and_save_shift(shift_plan: ShiftPlan) -> ShiftGenerationResult:
