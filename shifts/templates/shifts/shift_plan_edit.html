@@ -22,17 +22,19 @@
 
         {% include "shifts/_shift_inline_conditions.html" %}
 
-        <div class="min-w-0 max-w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div class="border-b border-slate-200 bg-slate-50 px-3 py-2 sm:px-4">
+        <div class="min-w-0 max-w-full overflow-visible rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="border-b border-slate-200 bg-slate-50 px-3 py-2 sm:px-4" data-shift-toolbar>
             <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-              <h1 data-shift-plan-title class="whitespace-nowrap text-lg font-black tracking-tight text-slate-900 sm:text-xl">
-                {{ month_dates.0.year }}年 <span class="ml-1">{{ month_dates.0.month }}月</span> <span class="ml-1">シフト表</span>{% if not can_edit_conditions %}<span class="ml-1 text-sm text-slate-500">（体験版）</span>{% endif %}
-              </h1>
+              <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                <h1 data-shift-plan-title class="whitespace-nowrap text-lg font-black tracking-tight text-slate-700 sm:text-xl">
+                  {{ month_dates.0.year }}年 <span class="ml-1">{{ month_dates.0.month }}月</span> <span class="ml-1">シフト表</span>{% if not can_edit_conditions %}<span class="ml-1 text-sm text-slate-500">（体験版）</span>{% endif %}
+                </h1>
+                <button type="button" class="shift-guide-action" data-guide-open aria-controls="shift-edit-guide"><span aria-hidden="true">🔰</span><span>はじめて使う方へ</span></button>
+              </div>
               <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
                 <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-600">
                   <span class="rounded-md bg-sky-50 px-2 py-1 text-sky-800">生成対象 <span data-generation-target-count>{{ generation_target_count }}</span>名</span>
                   <span class="rounded-md bg-slate-100 px-2 py-1 text-slate-600">対象外 <span data-excluded-staff-count>{{ excluded_staff_count }}</span>名</span>
-                  <span data-validation-stale-indicator hidden class="rounded-md bg-amber-100 px-2 py-1 text-amber-800">警告は未検証</span>
                 </div>
                 <div class="shift-action-bar flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
                 {% if can_save %}
@@ -75,7 +77,7 @@
                   <summary class="btn btn-error btn-outline h-10 min-h-10 rounded-lg px-4 text-sm">
                     リセット
                   </summary>
-                  <ul class="menu dropdown-content z-20 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+                  <ul class="menu dropdown-content mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
                     <li class="px-3 py-2 text-xs font-medium leading-5 text-slate-500">
                       リセット方法を選択してください。
                     </li>
@@ -129,7 +131,7 @@
               </colgroup>
               <thead class="bg-slate-50">
                 <tr>
-                  <th class="sticky shift-number z-30 border-b border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] font-black text-slate-600" title="表示順">#</th>
+                  <th class="sticky shift-number z-30 border-b border-r border-slate-200 bg-slate-50 px-0.5 py-1 text-center text-[11px] font-black text-slate-600" title="表示順">No.</th>
                   <th class="sticky shift-target z-30 border-b border-r border-slate-200 bg-slate-50 px-1 py-1 text-center text-[11px] font-black text-slate-700">
                     <span class="block leading-tight">生成</span>
                     <span class="block leading-tight">対象</span>
@@ -186,7 +188,7 @@
                     <th class="sticky shift-name z-10 border-b border-r border-slate-200 bg-white px-2 py-1 text-left align-middle">
                       <div class="flex min-w-0 items-center gap-1.5 text-xs font-black text-slate-900">
                         {% if row.staff_member.role == "leader" %}
-                          <span class="shift-role-badge inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-amber-300 bg-amber-200 text-[10px] font-black text-amber-800" title="リーダー">L</span>
+                          <span class="shift-role-badge shift-role-badge-leader inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[10px] font-black" title="リーダー">L</span>
                         {% else %}
                           <span class="shift-role-badge inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-100 text-[10px] font-black text-slate-600" title="メンバー">M</span>
                         {% endif %}

@@ -90,7 +90,36 @@
       dimensions.level +
       (dayCount + 3) * dimensions.day;
     if (!availableWidth || !totalWidth) return 1;
-    return Math.min(availableWidth / totalWidth, 1);
+    return availableWidth / totalWidth;
+  };
+
+  const toNonNegativeNumber = (value) => {
+    const numericValue = Number(value);
+    return Number.isFinite(numericValue) ? Math.max(0, numericValue) : 0;
+  };
+
+  const calculateGridViewportHeight = (
+    viewportHeight,
+    containerTop,
+    messageRegionHeight,
+    bottomGap = 12,
+    minimumHeight = 260
+  ) => {
+    const safeViewportHeight = toNonNegativeNumber(viewportHeight);
+    const safeContainerTop = toNonNegativeNumber(containerTop);
+    const safeMessageRegionHeight = toNonNegativeNumber(messageRegionHeight);
+    const safeBottomGap = toNonNegativeNumber(bottomGap);
+    const safeMinimumHeight = toNonNegativeNumber(minimumHeight);
+    // 通知バナーの高さだけ表が下がるため、その分を差し引いた位置を基準にする。
+    const stableTop = Math.max(
+      0,
+      safeContainerTop - safeMessageRegionHeight
+    );
+
+    return Math.max(
+      safeMinimumHeight,
+      safeViewportHeight - stableTop - safeBottomGap
+    );
   };
 
   const initializeGridDisplay = (form) => {
@@ -101,6 +130,8 @@
     const dayCount = Number(grid.dataset.dayCount) || 31;
 
     const applyScale = (scale, dimensions) => {
+      // 横方向は利用可能幅まで広げるが、広い画面で行高や文字まで拡大しない。
+      const densityScale = Math.min(scale, 1);
       const fixedWidth =
         (dimensions.number +
           dimensions.target +
@@ -117,17 +148,17 @@
       setPixels("--level-width", dimensions.level * scale);
       setPixels("--day-width", dayWidth);
       setPixels("--grid-width", gridWidth);
-      setPixels("--row-height", 33 * scale);
-      setPixels("--summary-row-height", 25 * scale);
-      setPixels("--entry-height", 28 * scale);
-      setPixels("--entry-radius", Math.max(2, 7 * scale));
-      setPixels("--grid-font-size", Math.max(3, 11 * scale));
-      setPixels("--header-day-size", Math.max(4, 13 * scale));
-      setPixels("--checkbox-size", Math.max(4, 16 * scale));
-      setPixels("--badge-height", Math.max(5, 20 * scale));
-      setPixels("--role-badge-size", Math.max(5, 20 * scale));
-      setPixels("--cell-pad-x", Math.max(0, 2 * scale));
-      setPixels("--cell-pad-y", Math.max(0, 2 * scale));
+      setPixels("--row-height", 33 * densityScale);
+      setPixels("--summary-row-height", 25 * densityScale);
+      setPixels("--entry-height", 28 * densityScale);
+      setPixels("--entry-radius", Math.max(2, 7 * densityScale));
+      setPixels("--grid-font-size", Math.max(3, 11 * densityScale));
+      setPixels("--header-day-size", Math.max(4, 13 * densityScale));
+      setPixels("--checkbox-size", Math.max(4, 16 * densityScale));
+      setPixels("--badge-height", Math.max(5, 20 * densityScale));
+      setPixels("--role-badge-size", Math.max(5, 20 * densityScale));
+      setPixels("--cell-pad-x", Math.max(0, 2 * densityScale));
+      setPixels("--cell-pad-y", Math.max(0, 2 * densityScale));
 
       form.dataset.shiftGridScale = scale.toFixed(3);
     };
@@ -135,7 +166,18 @@
     const updateDisplay = () => {
       const viewportHeight = window.visualViewport?.height || window.innerHeight;
       const containerTop = scrollContainer.getBoundingClientRect().top;
-      const availableHeight = Math.max(260, viewportHeight - containerTop - 12);
+      const messageRegion = form.ownerDocument.querySelector(
+        "[data-message-region]"
+      );
+      const messageRegionHeight =
+        messageRegion && !messageRegion.hidden
+          ? messageRegion.getBoundingClientRect().height
+          : 0;
+      const availableHeight = calculateGridViewportHeight(
+        viewportHeight,
+        containerTop,
+        messageRegionHeight
+      );
       scrollContainer.style.setProperty(
         "--shift-grid-viewport-height",
         `${availableHeight.toFixed(0)}px`
@@ -321,6 +363,7 @@
     calculateSummaries,
     updateTextIfChanged,
     calculateAutoScale,
+    calculateGridViewportHeight,
     initializeGridDisplay,
     initialize,
   };
