@@ -53,8 +53,10 @@ from .shift_edit import (
     save_manual_shift_results,
     validate_manual_assignments,
 )
+from .shift_generation.context import load_generation_context
 from .shift_generation.markers import build_generation_issue_markers
 from .shift_generation.messages import format_generation_issue
+from .shift_generation.persistence import persist_generated_shift
 from .shift_generation.types import (
     GenerationIssue,
     GenerationIssueCode,
@@ -62,7 +64,7 @@ from .shift_generation.types import (
 )
 from .shift_generator import (
     ShiftGenerationError,
-    generate_and_save_shift,
+    generate_shift_from_context,
 )
 
 SHIFT_SELECT_OPTIONS = [
@@ -1189,22 +1191,6 @@ class ShiftPlanEditView(UserShiftPlanMixin, View):
 
         if action == "generate":
             if len(submitted_excluded_staff_members) == len(staff_members):
-                with transaction.atomic():
-                    if inline_conditions_submitted:
-                        rule_form.save(shift_plan)
-                        if conditions_changed:
-                            track_event(
-                                UserEvent.EventType.SHIFT_RULES_SAVED,
-                                request=request,
-                            )
-                    shift_plan.excluded_staffs.set(submitted_excluded_staff_members)
-                    save_manual_shift_results(
-                        shift_plan,
-                        submitted_assignments,
-                        existing_results_by_key,
-                        auto_assignment_keys,
-                    )
-                    sync_next_month_boundary_assignments(shift_plan)
                 add_generation_issue_message(
                     request,
                     GenerationIssue(
@@ -1226,27 +1212,41 @@ class ShiftPlanEditView(UserShiftPlanMixin, View):
                     active_shift_rule=active_shift_rule,
                 )
                 return render(request, self.template_name, context)
+
+            def apply_generation_inputs(results_by_key):
+                if inline_conditions_submitted:
+                    rule_form.save(shift_plan)
+                shift_plan.excluded_staffs.set(submitted_excluded_staff_members)
+                save_manual_shift_results(
+                    shift_plan,
+                    submitted_assignments,
+                    results_by_key,
+                    auto_assignment_keys,
+                )
+                sync_month_boundary_assignments(shift_plan)
+
             track_event(UserEvent.EventType.GENERATION_STARTED, request=request)
             try:
                 with transaction.atomic():
-                    if inline_conditions_submitted:
-                        rule_form.save(shift_plan)
-                        if conditions_changed:
-                            track_event(
-                                UserEvent.EventType.SHIFT_RULES_SAVED,
-                                request=request,
-                            )
-                    shift_plan.excluded_staffs.set(submitted_excluded_staff_members)
-                    save_manual_shift_results(
-                        shift_plan,
-                        submitted_assignments,
-                        existing_results_by_key,
-                        auto_assignment_keys,
-                    )
-                    sync_month_boundary_assignments(shift_plan)
-                generation_result = generate_and_save_shift(shift_plan)
+                    apply_generation_inputs(existing_results_by_key)
+                    generation_context = load_generation_context(shift_plan)
+                    transaction.set_rollback(True)
+
+                generation_result = generate_shift_from_context(generation_context)
+
                 with transaction.atomic():
+                    fresh_results_by_key = self.get_shift_results_by_key(
+                        shift_plan,
+                        staff_members,
+                    )
+                    apply_generation_inputs(fresh_results_by_key)
+                    persist_generated_shift(shift_plan, generation_result)
                     sync_next_month_boundary_assignments(shift_plan)
+                    if conditions_changed:
+                        track_event(
+                            UserEvent.EventType.SHIFT_RULES_SAVED,
+                            request=request,
+                        )
                     track_event(UserEvent.EventType.GENERATION_SUCCEEDED, request=request)
             except (ShiftGenerationError, MonthBoundaryConflictError) as error:
                 track_event(UserEvent.EventType.GENERATION_FAILED, request=request)
@@ -1265,6 +1265,8 @@ class ShiftPlanEditView(UserShiftPlanMixin, View):
                     display_assignments=submitted_assignments,
                     excluded_staff_ids=submitted_excluded_staff_ids,
                     generation_issues=issues,
+                    rule_form=rule_form,
+                    active_shift_rule=active_shift_rule,
                 )
                 return render(request, self.template_name, context)
 

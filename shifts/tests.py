@@ -3594,6 +3594,42 @@ class ShiftGeneratorTransactionTests(TransactionTestCase):
         shift_plan.refresh_from_db()
         self.assertEqual(shift_plan.status, ShiftPlan.StatusChoices.GENERATED)
 
+    def test_edit_view_calls_optimizer_outside_database_transaction(self):
+        user = get_user_model().objects.create_user(
+            username="view-transaction-user",
+            password="password123",
+        )
+        shift_plan = ShiftPlan.objects.create(user=user, year=2026, month=8)
+        ShiftRule.objects.create(
+            shift_plan=shift_plan,
+            required_day_staff=1,
+            required_night_staff=0,
+            required_leader_staff=0,
+            off_days_per_staff=0,
+            max_consecutive_work_days=5,
+            night_shift_next_day_off=True,
+        )
+        StaffMember.objects.create(user=user, name="トランザクション確認")
+        self.client.force_login(user)
+
+        def assert_outside_transaction(_context):
+            self.assertFalse(connection.in_atomic_block)
+            return ShiftGenerationResult(status="success", shifts=[])
+
+        with patch(
+            "shifts.views.generate_shift_from_context",
+            side_effect=assert_outside_transaction,
+        ):
+            response = self.client.post(
+                reverse("shifts:edit", kwargs={"pk": shift_plan.pk}),
+                {"action": "generate"},
+            )
+
+        self.assertRedirects(
+            response,
+            reverse("shifts:edit", kwargs={"pk": shift_plan.pk}),
+        )
+
 
 class ShiftGenerateViewTests(TestCase):
     def setUp(self):
@@ -3724,25 +3760,27 @@ class ShiftGenerateViewTests(TestCase):
         )
         self.assertEqual(cell["value"], ShiftResult.ShiftTypeChoices.DAY)
 
-    def test_generate_saves_inline_conditions_and_shift_before_generation(self):
+    def test_generate_uses_submitted_inputs_without_saving_them_before_generation(self):
         self.create_rule()
 
-        def assert_saved_inputs(shift_plan):
-            shift_plan.shift_rule.refresh_from_db()
-            self.assertEqual(shift_plan.shift_rule.required_day_staff, 3)
-            self.assertTrue(
-                ShiftResult.objects.filter(
-                    shift_plan=shift_plan,
-                    staff_member=self.staff_member,
-                    date=date(2026, 8, 1),
-                    shift_type=ShiftResult.ShiftTypeChoices.DAY,
-                ).exists()
+        def assert_candidate_context(context):
+            self.assertEqual(context.shift_rule.required_day_staff, 3)
+            persisted_rule = ShiftRule.objects.get(shift_plan=self.shift_plan)
+            self.assertEqual(persisted_rule.required_day_staff, 1)
+            self.assertFalse(
+                ShiftResult.objects.filter(shift_plan=self.shift_plan).exists()
+            )
+            self.assertEqual(
+                context.fixed_assignments[
+                    (self.staff_member.id, date(2026, 8, 1))
+                ],
+                ShiftResult.ShiftTypeChoices.DAY,
             )
             return ShiftGenerationResult(status="success", shifts=[])
 
         with patch(
-            "shifts.views.generate_and_save_shift",
-            side_effect=assert_saved_inputs,
+            "shifts.views.generate_shift_from_context",
+            side_effect=assert_candidate_context,
         ):
             response = self.client.post(
                 reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
@@ -3761,12 +3799,26 @@ class ShiftGenerateViewTests(TestCase):
             response,
             reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
         )
+        self.shift_plan.shift_rule.refresh_from_db()
+        self.assertEqual(self.shift_plan.shift_rule.required_day_staff, 3)
+        self.assertTrue(
+            ShiftResult.objects.filter(
+                shift_plan=self.shift_plan,
+                staff_member=self.staff_member,
+                date=date(2026, 8, 1),
+                shift_type=ShiftResult.ShiftTypeChoices.DAY,
+            ).exists()
+        )
 
-    def test_generation_failure_keeps_valid_inline_changes(self):
+    def test_generation_failure_keeps_posted_changes_on_screen_without_saving(self):
         self.create_rule()
+        excluded_staff = StaffMember.objects.create(
+            user=self.user,
+            name="送信時のみ対象外",
+        )
 
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             side_effect=ShiftGenerationError("生成に失敗しました。"),
         ):
             response = self.client.post(
@@ -3784,15 +3836,90 @@ class ShiftGenerateViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.shift_plan.shift_rule.refresh_from_db()
-        self.assertEqual(self.shift_plan.shift_rule.required_day_staff, 4)
-        self.assertTrue(
-            ShiftResult.objects.filter(
-                shift_plan=self.shift_plan,
-                staff_member=self.staff_member,
-                date=date(2026, 8, 1),
-                shift_type=ShiftResult.ShiftTypeChoices.DAY,
-            ).exists()
+        self.assertEqual(self.shift_plan.shift_rule.required_day_staff, 1)
+        self.assertFalse(
+            ShiftResult.objects.filter(shift_plan=self.shift_plan).exists()
         )
+        self.assertFalse(self.shift_plan.excluded_staffs.exists())
+        self.assertEqual(response.context["excluded_staff_count"], 1)
+        self.assertEqual(
+            response.context["rule_form"]["required_day_staff"].value(),
+            "4",
+        )
+        cell = next(
+            cell
+            for row in response.context["staff_rows"]
+            if row["staff_member"].id == self.staff_member.id
+            for cell in row["cells"]
+            if cell["date"] == date(2026, 8, 1)
+        )
+        self.assertEqual(cell["value"], ShiftResult.ShiftTypeChoices.DAY)
+        excluded_row = next(
+            row
+            for row in response.context["staff_rows"]
+            if row["staff_member"].id == excluded_staff.id
+        )
+        self.assertTrue(excluded_row["is_excluded"])
+
+    def test_generation_persistence_failure_rolls_back_submitted_inputs(self):
+        self.create_rule()
+        StaffMember.objects.create(
+            user=self.user,
+            name="保存失敗時の対象外",
+        )
+
+        with patch(
+            "shifts.views.generate_shift_from_context",
+            return_value=ShiftGenerationResult(status="success", shifts=[]),
+        ), patch(
+            "shifts.views.persist_generated_shift",
+            side_effect=RuntimeError("生成結果を保存できませんでした。"),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
+                    self.inline_rule_data(
+                        action="generate",
+                        required_day_staff="4",
+                        **{
+                            f"shift_{self.staff_member.id}_2026-08-01": (
+                                ShiftResult.ShiftTypeChoices.DAY
+                            )
+                        },
+                    ),
+                )
+
+        self.shift_plan.shift_rule.refresh_from_db()
+        self.assertEqual(self.shift_plan.shift_rule.required_day_staff, 1)
+        self.assertFalse(self.shift_plan.excluded_staffs.exists())
+        self.assertFalse(ShiftResult.objects.filter(shift_plan=self.shift_plan).exists())
+
+    def test_month_boundary_conflict_rolls_back_submitted_generation_inputs(self):
+        self.create_rule()
+
+        with patch(
+            "shifts.views.sync_month_boundary_assignments",
+            side_effect=MonthBoundaryConflictError("月跨ぎ勤務が競合しています。"),
+        ), patch("shifts.views.generate_shift_from_context") as mock_generate:
+            response = self.client.post(
+                reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
+                self.inline_rule_data(
+                    action="generate",
+                    required_day_staff="4",
+                    **{
+                        f"shift_{self.staff_member.id}_2026-08-01": (
+                            ShiftResult.ShiftTypeChoices.DAY
+                        )
+                    },
+                ),
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "月跨ぎ勤務が競合しています。")
+        mock_generate.assert_not_called()
+        self.shift_plan.shift_rule.refresh_from_db()
+        self.assertEqual(self.shift_plan.shift_rule.required_day_staff, 1)
+        self.assertFalse(ShiftResult.objects.filter(shift_plan=self.shift_plan).exists())
 
     def test_inline_save_rolls_back_conditions_when_shift_save_fails(self):
         self.create_rule(required_day_staff=1)
@@ -3827,14 +3954,15 @@ class ShiftGenerateViewTests(TestCase):
         self.create_rule()
         fake_result = ShiftGenerationResult(status="success", shifts=[])
 
-        with patch("shifts.views.generate_and_save_shift", return_value=fake_result) as mock_generate:
+        with patch("shifts.views.generate_shift_from_context", return_value=fake_result) as mock_generate:
             response = self.client.post(
                 reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
                 {"action": "generate"},
             )
 
         self.assertEqual(response.status_code, 302)
-        mock_generate.assert_called_once_with(self.shift_plan)
+        mock_generate.assert_called_once()
+        self.assertIsInstance(mock_generate.call_args.args[0], GenerationContext)
 
     def test_edit_view_keeps_level_column_sticky_and_explains_reset_actions(self):
         self.create_rule()
@@ -3927,7 +4055,7 @@ class ShiftGenerateViewTests(TestCase):
         self.create_rule(max_consecutive_work_days=31)
 
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             return_value=ShiftGenerationResult(
                 status="success",
                 shifts=[],
@@ -3966,7 +4094,7 @@ class ShiftGenerateViewTests(TestCase):
         )
 
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             return_value=fake_result,
         ):
             response = self.client.post(
@@ -3998,7 +4126,7 @@ class ShiftGenerateViewTests(TestCase):
         )
 
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             return_value=fake_result,
         ):
             response = self.client.post(
@@ -4038,7 +4166,7 @@ class ShiftGenerateViewTests(TestCase):
         )
 
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             side_effect=ShiftGenerationError(issue=current_issue),
         ):
             response = self.client.post(
@@ -4109,7 +4237,7 @@ class ShiftGenerateViewTests(TestCase):
         ]
 
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             side_effect=ShiftGenerationError(issues=issues),
         ):
             response = self.client.post(
@@ -4146,7 +4274,7 @@ class ShiftGenerateViewTests(TestCase):
         )
 
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             return_value=fake_result,
         ):
             response = self.client.post(
@@ -4195,7 +4323,7 @@ class ShiftGenerateViewTests(TestCase):
         )
 
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             return_value=fake_result,
         ):
             response = self.client.post(
@@ -4233,7 +4361,7 @@ class ShiftGenerateViewTests(TestCase):
         )
 
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             return_value=fake_result,
         ):
             response = self.client.post(
@@ -4270,7 +4398,7 @@ class ShiftGenerateViewTests(TestCase):
             ],
         )
 
-        with patch("shifts.views.generate_and_save_shift", return_value=fake_result):
+        with patch("shifts.views.generate_shift_from_context", return_value=fake_result):
             response = self.client.post(
                 reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
                 {"action": "generate"},
@@ -4314,7 +4442,7 @@ class ShiftGenerateViewTests(TestCase):
         )
 
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             return_value=fake_result,
         ):
             response = self.client.post(
@@ -4334,7 +4462,7 @@ class ShiftGenerateViewTests(TestCase):
     def test_generate_action_shows_error_message_when_generation_fails(self):
         self.create_rule()
 
-        with patch("shifts.views.generate_and_save_shift", side_effect=ShiftGenerationError("固定条件が競合しています。")):
+        with patch("shifts.views.generate_shift_from_context", side_effect=ShiftGenerationError("固定条件が競合しています。")):
             response = self.client.post(
                 reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
                 {"action": "generate"},
@@ -4355,7 +4483,7 @@ class ShiftGenerateViewTests(TestCase):
         )
 
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             return_value=ShiftGenerationResult(
                 status="success",
                 shifts=[],
@@ -4388,7 +4516,10 @@ class ShiftGenerateViewTests(TestCase):
     def test_generate_action_allows_first_day_after_night_without_previous_information(self):
         self.create_rule(required_day_staff=1, off_days_per_staff=0)
 
-        with patch("shifts.views.generate_and_save_shift") as mock_generate:
+        with patch(
+            "shifts.views.generate_shift_from_context",
+            return_value=ShiftGenerationResult(status="success", shifts=[]),
+        ) as mock_generate:
             response = self.client.post(
                 reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
                 {
@@ -4398,7 +4529,7 @@ class ShiftGenerateViewTests(TestCase):
             )
 
         self.assertEqual(response.status_code, 302)
-        mock_generate.assert_called_once_with(self.shift_plan)
+        mock_generate.assert_called_once()
         self.assertTrue(ShiftResult.objects.filter(
             shift_plan=self.shift_plan,
             staff_member=self.staff_member,
@@ -4553,15 +4684,16 @@ class ShiftGenerateViewTests(TestCase):
         )
         fake_result = ShiftGenerationResult(status="success", shifts=[])
 
-        def generate_with_current_selection(shift_plan):
+        def generate_with_current_selection(context):
             self.assertEqual(
-                set(shift_plan.excluded_staffs.values_list("id", flat=True)),
-                {excluded_staff.id},
+                {staff.id for staff in context.staff_members},
+                {self.staff_member.id},
             )
+            self.assertFalse(self.shift_plan.excluded_staffs.exists())
             return fake_result
 
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             side_effect=generate_with_current_selection,
         ):
             response = self.client.post(
@@ -4585,14 +4717,21 @@ class ShiftGenerateViewTests(TestCase):
             user=self.user,
             name="全員対象外",
         )
+        self.shift_plan.excluded_staffs.set([excluded_staff])
 
-        with patch("shifts.views.generate_and_save_shift") as mock_generate:
+        with patch("shifts.views.generate_shift_from_context") as mock_generate:
             response = self.client.post(
                 reverse("shifts:edit", kwargs={"pk": self.shift_plan.pk}),
-                {
-                    "action": "generate",
-                    "generation_target_selection_submitted": "1",
-                },
+                self.inline_rule_data(
+                    action="generate",
+                    required_day_staff="4",
+                    generation_target_staff_ids=[],
+                    **{
+                        f"shift_{self.staff_member.id}_2026-08-01": (
+                            ShiftResult.ShiftTypeChoices.DAY
+                        )
+                    },
+                ),
             )
 
         self.assertEqual(response.status_code, 200)
@@ -4600,8 +4739,11 @@ class ShiftGenerateViewTests(TestCase):
         mock_generate.assert_not_called()
         self.assertEqual(
             set(self.shift_plan.excluded_staffs.values_list("id", flat=True)),
-            {self.staff_member.id, excluded_staff.id},
+            {excluded_staff.id},
         )
+        self.shift_plan.shift_rule.refresh_from_db()
+        self.assertEqual(self.shift_plan.shift_rule.required_day_staff, 1)
+        self.assertFalse(ShiftResult.objects.filter(shift_plan=self.shift_plan).exists())
 
 
 class HolidayOffTests(TestCase):
