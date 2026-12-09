@@ -171,7 +171,7 @@ class UserEventTests(TestCase):
     def test_generation_and_regeneration(self):
         plan = self.setup_plan()
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             return_value=ShiftGenerationResult(status="success", shifts=[]),
         ):
             for _ in range(2):
@@ -188,7 +188,7 @@ class UserEventTests(TestCase):
     def test_generation_failure(self):
         plan = self.setup_plan()
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             side_effect=ShiftGenerationError("failed"),
         ):
             self.assertEqual(
@@ -202,7 +202,7 @@ class UserEventTests(TestCase):
     def test_save_failure_rolls_back_success_and_propagates(self):
         plan = self.setup_plan()
         with patch(
-            "shifts.views.generate_and_save_shift",
+            "shifts.views.generate_shift_from_context",
             return_value=ShiftGenerationResult(status="success", shifts=[]),
         ):
             with patch(
@@ -277,7 +277,7 @@ class UserEventTests(TestCase):
             side_effect=DatabaseError("failed"),
         ):
             with patch(
-                "shifts.views.generate_and_save_shift",
+                "shifts.views.generate_shift_from_context",
                 return_value=ShiftGenerationResult(status="success", shifts=[]),
             ):
                 with self.assertLogs("analytics.services", level="ERROR"):
