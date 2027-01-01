@@ -1,10 +1,3 @@
-databases:
-  - name: ns-shift-db
-    plan: basic-256mb
-    region: singapore
-    databaseName: ns_shift
-    user: ns_shift
-
 services:
   - type: web
     plan: free
@@ -15,9 +8,7 @@ services:
     startCommand: "bash ./build.sh start"
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: ns-shift-db
-          property: connectionString
+        sync: false
       - key: SECRET_KEY
         generateValue: true
       - key: WEB_CONCURRENCY
