@@ -342,7 +342,7 @@
 - DB：PostgreSQL（ローカル環境ではPostgreSQL 16）
 - フロントエンド：Django Templates、Tailwind CSS 4、daisyUI 5、Vanilla JavaScript
 - 開発環境：Docker Compose、Node.js 20、PostCSS
-- デプロイ先：Render Web Service、Render PostgreSQL
+- デプロイ先：Render Web Service、Neon PostgreSQL
 - 使用ライブラリ：
     - psycopg、dj-database-url
       - DjangoからPostgreSQLへ接続し、環境変数から接続先を設定するため
@@ -367,7 +367,7 @@
 
 Djangoは、ユーザー認証、管理画面、フォーム、DB操作、メッセージ表示など、Webアプリに必要な機能を一つの構成で扱えるため採用しています。
 このアプリでは、スタッフ情報、希望休、曜日・特定日の勤務条件、作成済みシフトなど、関連するデータを多数管理します。DjangoのModelとFormを使うことで、これらのデータ構造と入力検証を整理しています。
-PostgreSQLはローカル環境とRenderの本番環境で共通して利用し、`DATABASE_URL`を`dj-database-url`で読み込む構成にしています。
+PostgreSQLはローカル環境（Docker Compose）と本番環境（Neon）で共通して利用し、`DATABASE_URL`を`dj-database-url`で読み込む構成にしています。本番の接続URLはRenderのEnvironmentにシークレットとして設定し、`render.yaml`には値を記載しません。ビルド時にDjangoのマイグレーションを実行するため、PostgreSQLの直接接続URL（SSL必須）を使用します。
 
 - 今回チャレンジした点
 
